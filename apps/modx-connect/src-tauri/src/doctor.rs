@@ -92,7 +92,7 @@ pub fn diagnose_instance(record: &InstalledGameRecord) -> DoctorReport {
             category: "java".to_string(),
             title: "No Java runtime auto-detected".to_string(),
             detail: format!(
-                "Minecraft {} recommends Java {} or newer. Prism Launcher can manage Java automatically or you can install Eclipse Temurin {}.",
+                "Minecraft {} recommends Java {} or newer. Install Eclipse Temurin {} or verify the Java path inside your selected launcher.",
                 record.minecraft_version, required_java, required_java
             ),
             can_auto_repair: false,
@@ -111,8 +111,8 @@ pub fn diagnose_instance(record: &InstalledGameRecord) -> DoctorReport {
         });
     }
 
-    // instance.cfg check
-    if !cfg_path.exists() {
+    // Launcher-specific metadata check (never demand Prism instance.cfg for SKlauncher / Android)
+    if record.launcher_id == "prism" && !cfg_path.exists() {
         issues.push(DoctorIssue {
             id: "missing-cfg".to_string(),
             severity: "warning".to_string(),
@@ -121,19 +121,35 @@ pub fn diagnose_instance(record: &InstalledGameRecord) -> DoctorReport {
             detail: "Recreating a minimal instance.cfg helps Prism Launcher recognize this isolated instance.".to_string(),
             can_auto_repair: true,
         });
-    } else if let Ok(cfg_text) = std::fs::read_to_string(&cfg_path) {
-        for line in cfg_text.lines() {
-            if let Some(raw_mem) = line.strip_prefix("MaxMemAlloc=") {
-                if let Ok(mb) = raw_mem.trim().parse::<u32>() {
-                    if mb < 1024 {
-                        issues.push(DoctorIssue {
-                            id: "low-ram".to_string(),
-                            severity: "warning".to_string(),
-                            category: "memory".to_string(),
-                            title: format!("Low memory allocation ({mb} MB)"),
-                            detail: "Modded Minecraft typically needs at least 2048 MB RAM.".to_string(),
-                            can_auto_repair: false,
-                        });
+    } else if (record.launcher_id == "sklauncher" || record.launcher_id == "minecraft-official")
+        && !instance_dir.join("modx-instance.json").exists()
+    {
+        issues.push(DoctorIssue {
+            id: "missing-modx-meta".to_string(),
+            severity: "info".to_string(),
+            category: "launcher".to_string(),
+            title: "Launcher profile link can be refreshed".to_string(),
+            detail: format!(
+                "Close {} and run 'Prepare Profile' to safely register this isolated Game Directory in launcher_profiles.json.",
+                record.launcher_id
+            ),
+            can_auto_repair: true,
+        });
+    } else if record.launcher_id == "prism" {
+        if let Ok(cfg_text) = std::fs::read_to_string(&cfg_path) {
+            for line in cfg_text.lines() {
+                if let Some(raw_mem) = line.strip_prefix("MaxMemAlloc=") {
+                    if let Ok(mb) = raw_mem.trim().parse::<u32>() {
+                        if mb < 1024 {
+                            issues.push(DoctorIssue {
+                                id: "low-ram".to_string(),
+                                severity: "warning".to_string(),
+                                category: "memory".to_string(),
+                                title: format!("Low memory allocation ({mb} MB)"),
+                                detail: "Modded Minecraft typically needs at least 2048 MB RAM.".to_string(),
+                                can_auto_repair: false,
+                            });
+                        }
                     }
                 }
             }
@@ -210,17 +226,34 @@ pub fn repair_instance_safely(record: &InstalledGameRecord) -> Result<RepairSumm
     let mut moved_to_backup = Vec::new();
     let mut notes = Vec::new();
 
-    // Ensure minimal instance.cfg exists
-    let cfg_path = instance_dir.join("instance.cfg");
-    if !cfg_path.exists() {
-        let cfg = format!(
-            "InstanceType=OneSix\nname={}\n",
-            record.name.replace(['\r', '\n'], " ")
-        );
-        std::fs::write(&cfg_path, cfg)
-            .map_err(|e| format!("Failed to restore instance.cfg: {e}"))?;
-        repaired_count += 1;
-        notes.push("Restored minimal Prism Launcher instance.cfg.".to_string());
+    // Restore launcher-specific metadata only for the linked launcher
+    if record.launcher_id == "prism" {
+        let cfg_path = instance_dir.join("instance.cfg");
+        if !cfg_path.exists() {
+            let cfg = format!(
+                "InstanceType=OneSix\nname={}\n",
+                record.name.replace(['\r', '\n'], " ")
+            );
+            std::fs::write(&cfg_path, cfg)
+                .map_err(|e| format!("Failed to restore instance.cfg: {e}"))?;
+            repaired_count += 1;
+            notes.push("Restored minimal Prism Launcher instance.cfg.".to_string());
+        }
+    } else {
+        let meta_path = instance_dir.join("modx-instance.json");
+        if !meta_path.exists() {
+            let meta = serde_json::json!({
+                "name": record.name,
+                "launcherId": record.launcher_id,
+                "minecraftVersion": record.minecraft_version,
+                "loader": record.loader,
+                "loaderVersion": record.loader_version,
+            });
+            if std::fs::write(&meta_path, serde_json::to_string_pretty(&meta).unwrap_or_default()).is_ok() {
+                repaired_count += 1;
+                notes.push(format!("Restored modx-instance.json metadata for {}.", record.launcher_id));
+            }
+        }
     }
 
     // Move zero-byte corrupted JARs into .modx-backup/

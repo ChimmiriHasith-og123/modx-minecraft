@@ -31,6 +31,6 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "shortDescription": "Lightweight companion bridging MODX manifests and Prism Launcher"
+    "shortDescription": "Unified MODX Connect companion for Windows (SKlauncher, Prism, Modrinth) and Android (MJ Launcher, PojavLauncher)"
   }
 }

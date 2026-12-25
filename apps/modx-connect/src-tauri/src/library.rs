@@ -1,5 +1,6 @@
 use crate::security::ensure_within_base_dir;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -7,8 +8,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConnectPreferences {
     pub onboarding_completed: bool,
+    /// Empty string means auto-recommend first detected launcher on this platform (never defaults to unavailable Prism).
     pub preferred_launcher_id: String,
     pub preferred_instances_dir: String,
+    #[serde(default)]
+    pub manual_launcher_paths: HashMap<String, String>,
     pub max_concurrency: usize,
     pub theme: String,
     pub sound_enabled: bool,
@@ -18,8 +22,9 @@ impl Default for ConnectPreferences {
     fn default() -> Self {
         Self {
             onboarding_completed: false,
-            preferred_launcher_id: "prism".to_string(),
+            preferred_launcher_id: String::new(),
             preferred_instances_dir: String::new(),
+            manual_launcher_paths: HashMap::new(),
             max_concurrency: 3,
             theme: "dark".to_string(),
             sound_enabled: true,
@@ -131,6 +136,22 @@ pub fn mark_game_played(data_dir: &Path, id: &str) -> Result<(), String> {
     save_installed_games(data_dir, &list)
 }
 
+/// Switches an existing MODX instance to another compatible launcher without redownloading mods or touching saves/.
+pub fn relink_installed_game(
+    data_dir: &Path,
+    id: &str,
+    new_launcher_id: &str,
+) -> Result<InstalledGameRecord, String> {
+    let mut list = load_installed_games(data_dir);
+    let Some(item) = list.iter_mut().find(|r| r.id == id) else {
+        return Err("Installed game record not found.".to_string());
+    };
+    item.launcher_id = new_launcher_id.trim().to_string();
+    let updated = item.clone();
+    save_installed_games(data_dir, &list)?;
+    Ok(updated)
+}
+
 /// Computes total file size and count while skipping symlinks to avoid loops/escape.
 pub fn compute_dir_size_safe(root: &Path) -> (u64, usize) {
     let mut total_bytes = 0u64;
@@ -227,7 +248,12 @@ pub fn open_directory_in_os(dir_path: &str) -> Result<(), String> {
     let status = Command::new("explorer").arg(&canon).spawn();
     #[cfg(target_os = "macos")]
     let status = Command::new("open").arg(&canon).spawn();
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(target_os = "android")]
+    let status: std::io::Result<std::process::Child> = Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "Use your Android file manager or launcher picker to browse scoped storage.",
+    ));
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
     let status = Command::new("xdg-open").arg(&canon).spawn();
 
     status

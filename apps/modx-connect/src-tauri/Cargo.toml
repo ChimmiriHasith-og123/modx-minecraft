@@ -1,10 +1,14 @@
 [package]
 name = "modx-connect"
 version = "0.1.0"
-description = "MODX Connect desktop companion for Prism Launcher"
+description = "MODX Connect cross-platform companion with universal launcher adapters"
 authors = ["Hasith Chimmiri (CreativeOG123)"]
 license = "MIT"
 edition = "2021"
+
+[lib]
+name = "modx_connect_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

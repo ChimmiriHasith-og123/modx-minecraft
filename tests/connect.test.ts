@@ -116,14 +116,16 @@ describe('Launcher capabilities & Java requirement helper', () => {
     expect(prism?.supportLevel).toBe('primary');
     expect(prism?.directLaunchCli).toBe(true);
     expect(sk?.platform).toBe('windows');
+    expect(sk?.supportLevel).toBe('supported');
     expect(sk?.directLaunchCli).toBe(false);
-    expect(sk?.automatedLaunch).toBe('manual-only');
+    expect(sk?.instanceCreation).toBe('supported');
     expect(official?.supportLevel).toBe('manual-only');
     expect(official?.directLaunchCli).toBe(false);
     expect(pojav?.platform).toBe('android');
-    expect(pojav?.automatedInstall).toBe('unavailable');
+    expect(pojav?.automatedInstall).toBe('experimental');
     expect(mj?.platform).toBe('android');
-    expect(mj?.automatedLaunch).toBe('unavailable');
+    expect(mj?.mrpackImport).toBe(true);
+    expect(mj?.automatedLaunch).toBe('experimental');
   });
 
   it('supports open-instance deep-link action safely', () => {

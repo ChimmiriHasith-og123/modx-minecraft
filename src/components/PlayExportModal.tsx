@@ -27,11 +27,14 @@ import {
   createDefaultServerProfile,
   encodeMultiplayerJoinCode,
   evaluateHostingCompatibility,
+  evaluateMobileCompatibility,
   exportAternosChecklistMarkdown,
   exportCurseForgeZipBlob,
   exportDedicatedServerPackageBlob,
   exportManualInstallZipBlob,
   exportModxProjectManifest,
+  getAdaptersForPlatform,
+  getLauncherAdapter,
   getRequiredJavaMajorVersion,
   splitPackForMultiplayer,
   type ConnectAction,
@@ -39,6 +42,12 @@ import {
 } from '../../packages/core/index.ts';
 import { useWorkspace } from '../context/WorkspaceContext.tsx';
 import { triggerBlobDownload } from '../lib/format.ts';
+import {
+  detectRuntimeMode,
+  detectTargetPlatform,
+  loadPreferredLauncherId,
+  savePreferredLauncherId,
+} from '../lib/runtime.ts';
 import { playSound } from '../lib/sound.ts';
 import { Button } from './UI.tsx';
 import { ManualInstallWizard } from './ManualInstallWizard.tsx';
@@ -79,6 +88,14 @@ export const PlayExportModal: React.FC = () => {
   const [connectAttempt, setConnectAttempt] = useState<{ action: ConnectAction; uri: string } | null>(null);
   const [serverAddrInput, setServerAddrInput] = useState(selectedPack?.serverProfile?.serverAddress ?? '');
   const [copiedJoinCode, setCopiedJoinCode] = useState(false);
+  const [platform] = useState(() => detectTargetPlatform());
+  const [runtimeMode] = useState(() => detectRuntimeMode());
+  const [preferredLauncherId, setPreferredLauncherId] = useState(() => loadPreferredLauncherId(platform));
+  const platformAdapters = useMemo(() => getAdaptersForPlatform(platform), [platform]);
+  const selectedAdapter = useMemo(
+    () => getLauncherAdapter(preferredLauncherId) ?? platformAdapters[0],
+    [preferredLauncherId, platformAdapters]
+  );
 
   const pack = useMemo(() => {
     if (!playExportPackId) return null;
@@ -140,11 +157,15 @@ export const PlayExportModal: React.FC = () => {
       link.click();
       document.body.removeChild(link);
       setLastExportGuide({
-        title: `Attempted MODX Connect handoff (${action})`,
+        title: `Attempted MODX Connect handoff (${action} → ${selectedAdapter?.name ?? 'Preferred launcher'})`,
         steps: [
-          'Your browser cannot verify whether MODX Connect is installed or running on this device.',
-          'If MODX Connect opened, review and approve the validated manifest inside the app before installing.',
-          'If nothing opened, export .modx.json for manual import into MODX Connect, or use .mrpack directly in Prism Launcher or Modrinth App.',
+          runtimeMode === 'web'
+            ? 'Your browser cannot confirm whether MODX Connect is installed on this device.'
+            : 'Processing request directly inside the MODX native app.',
+          `If MODX Connect opened, it will use ${selectedAdapter?.name ?? 'your preferred launcher'} (never defaulting to an unavailable launcher).`,
+          platform === 'android'
+            ? 'On Android, if the app is not installed yet, download the APK from Downloads or import the .mrpack directly into MJ Launcher.'
+            : 'If nothing opened, download the Windows installer from Downloads or use the optional manual exports below.',
         ],
       });
     } catch (err) {
@@ -198,12 +219,11 @@ export const PlayExportModal: React.FC = () => {
   const handleSoloMrpack = async () => {
     await exportPackMrpack(pack, 'full');
     setLastExportGuide({
-      title: 'How to launch in Prism Launcher or Modrinth App',
+      title: `How to play in ${selectedAdapter?.name ?? 'your launcher'}`,
       steps: [
-        'Open Prism Launcher (recommended) or the Modrinth App.',
-        'Click Add Instance → Import → select the downloaded .mrpack file.',
-        'Wait while the launcher downloads mods directly from authorized sources and checks hashes.',
-        'Launch your isolated instance — existing worlds remain untouched.',
+        'For Prism Launcher, Modrinth App, ATLauncher, or Android MJ Launcher: import the downloaded .mrpack directly.',
+        'For SKlauncher: use MODX Connect to register an isolated Game Directory in launcher_profiles.json safely.',
+        'Existing worlds remain untouched inside their isolated folders.',
       ],
     });
   };
@@ -236,11 +256,11 @@ export const PlayExportModal: React.FC = () => {
     handleDownloadJson(res.json, res.fileName, 'application/json', '.modx.json (Connect)');
     pushToast(`Exported ${res.fileName}`, 'success', 'Open it inside MODX Connect when installed.');
     setLastExportGuide({
-      title: 'Open in MODX Connect (Desktop Companion)',
+      title: 'Open in MODX Connect (Windows & Android)',
       steps: [
         'Download the .modx.json manifest (done).',
-        'If MODX Connect is installed on Windows, open it and drop the .modx.json file into the importer.',
-        'If you do not have MODX Connect installed yet, use the .mrpack export inside Prism Launcher or Modrinth App — zero desktop companion required.',
+        `Open MODX Connect, select ${selectedAdapter?.name ?? 'your installed launcher'}, and import this file.`,
+        'MODX Connect validates hashes, caches files across packs, and preserves existing worlds.',
       ],
       warnings: res.warnings.length > 0 ? res.warnings.slice(0, 4) : undefined,
     });
@@ -275,8 +295,8 @@ export const PlayExportModal: React.FC = () => {
     setLastExportGuide({
       title: 'Share this Client .mrpack with your friends',
       steps: [
-        'Send the exported -client.mrpack file to everyone joining your server.',
-        'Friends import it into Prism Launcher or Modrinth App.',
+        'Send the exported -client.mrpack file (or join code) to everyone joining your server.',
+        'Friends import it via MODX Connect, MJ Launcher (Android), Modrinth App, or Prism Launcher.',
         'Shared gameplay mods match the server; optional visual packs stay client-side.',
       ],
     });
@@ -463,24 +483,54 @@ export const PlayExportModal: React.FC = () => {
                   <div>
                     <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
                       <Play className="w-4 h-4 text-[var(--accent)]" />
-                      MODX Connect (Desktop Handoff)
+                      MODX Connect ({platform === 'android' ? 'Android APK' : 'Windows'} Handoff)
                     </h3>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                      Attempts to open the companion app via <code className="font-mono">modx://</code>. Recommended Java: {requiredJava}+.
+                      One-click <code className="font-mono">modx://</code> handoff respecting your chosen launcher. Java {requiredJava}+ recommended.
                     </p>
                   </div>
                   <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)]">
-                    Experimental · Windows
+                    v0.1.0 · {platform === 'android' ? 'Android' : 'Windows'}
                   </span>
                 </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <label className="text-[11px] text-[var(--text-muted)] shrink-0">Preferred launcher:</label>
+                  <select
+                    value={selectedAdapter?.id ?? preferredLauncherId}
+                    onChange={(e) => {
+                      setPreferredLauncherId(e.target.value);
+                      savePreferredLauncherId(e.target.value);
+                    }}
+                    className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text)] flex-1"
+                  >
+                    {platformAdapters.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({a.capability.supportLevel})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {platform === 'android' && (() => {
+                  const mob = evaluateMobileCompatibility(pack);
+                  return mob.warnings.length > 0 ? (
+                    <div className="rounded-lg border border-[var(--warning)]/35 bg-[var(--warning-soft)] px-3 py-2 text-[11px] text-[var(--text-secondary)] space-y-0.5">
+                      <div className="font-semibold text-[var(--text)]">
+                        Mobile check (recommended RAM: {mob.recommendedRamMB} MB)
+                      </div>
+                      {mob.warnings.slice(0, 2).map((w, i) => (
+                        <div key={i}>• {w}</div>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
                 <div className="flex flex-wrap gap-2">
                   <Button variant="primary" size="sm" onClick={() => handleLaunchConnect('play-solo')}>
                     <Play className="w-3.5 h-3.5" />
-                    Play Solo
+                    Play with {selectedAdapter?.name ?? 'Connect'}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => handleLaunchConnect('install')}>
                     <Download className="w-3.5 h-3.5" />
-                    Install with Connect
+                    Install
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => handleLaunchConnect('update')}>
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -497,9 +547,13 @@ export const PlayExportModal: React.FC = () => {
                 </div>
                 {connectAttempt && (
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    Handoff attempted for <span className="font-mono">{connectAttempt.action}</span>. Not installed? Use <strong className="text-[var(--text)]">.mrpack</strong> below — no desktop app required.
+                    Handoff attempted for <span className="font-mono">{connectAttempt.action}</span>. Not installed? Use <strong className="text-[var(--text)]">Advanced / Manual exports</strong> below.
                   </p>
                 )}
+              </div>
+
+              <div className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider pt-1">
+                Optional / Manual exports
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -509,7 +563,7 @@ export const PlayExportModal: React.FC = () => {
                     .mrpack (Recommended)
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] flex-1">
-                    Best for Prism Launcher and Modrinth App. Downloads verified files directly with SHA hashes.
+                    Best for MJ Launcher (Android), Modrinth App, ATLauncher, and Prism Launcher. Downloads verified files with SHA hashes.
                   </p>
                   <Button variant="primary" size="sm" onClick={handleSoloMrpack}>
                     <Download className="w-3.5 h-3.5" />
@@ -523,7 +577,7 @@ export const PlayExportModal: React.FC = () => {
                     .modx.json (MODX Connect)
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] flex-1">
-                    Versioned handoff manifest for the Windows Prism companion. Falls back cleanly to .mrpack.
+                    Versioned handoff manifest for MODX Connect (Windows &amp; Android). Works with SKlauncher, Prism, MJ Launcher, and PojavLauncher.
                   </p>
                   <div className="flex gap-2">
                     <Button variant="secondary" size="sm" className="flex-1" onClick={handleConnectManifest}>
@@ -535,7 +589,7 @@ export const PlayExportModal: React.FC = () => {
                       title="Copy fallback instructions"
                       onClick={() => {
                         navigator.clipboard?.writeText(
-                          'MODX Connect desktop companion is optional (Windows/Prism source workspace in /apps/modx-connect). Use .mrpack for instant import in Prism Launcher or Modrinth App.'
+                          'MODX Connect (Windows NSIS/MSI & Android APK) lives in /apps/modx-connect and supports SKlauncher, Prism Launcher, Modrinth App, MJ Launcher, and PojavLauncher.'
                         );
                         setCopiedConnectNote(true);
                         setTimeout(() => setCopiedConnectNote(false), 1800);

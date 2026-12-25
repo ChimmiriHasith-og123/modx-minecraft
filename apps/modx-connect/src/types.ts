@@ -1,14 +1,18 @@
 export interface DetectedLauncher {
   id: string;
   name: string;
+  platform: 'windows' | 'android' | 'cross-platform' | string;
   support_level: string;
   detected: boolean;
+  recommended: boolean;
   instances_dir: string | null;
   executable_path: string | null;
+  android_package_name: string | null;
   mrpack_import: boolean;
   isolated_instances: boolean;
   direct_launch_cli: boolean;
   direct_server_join: boolean;
+  supports_profile_automation: boolean;
   notes: string;
 }
 
@@ -22,9 +26,31 @@ export interface ConnectPreferences {
   onboarding_completed: boolean;
   preferred_launcher_id: string;
   preferred_instances_dir: string;
+  manual_launcher_paths: Record<string, string>;
   max_concurrency: number;
   theme: 'dark' | 'light';
   sound_enabled: boolean;
+}
+
+export interface LaunchOutcome {
+  ok: boolean;
+  status: 'launcher-opened' | 'direct-launch-requested' | 'android-intent-guided' | 'manual-handoff' | 'launcher-missing' | string;
+  launcher_id: string;
+  launcher_name: string;
+  instance_dir: string | null;
+  command_hint: string | null;
+  message: string;
+  remaining_steps: string[];
+  launch_confirmed: boolean;
+}
+
+export interface ProfilePrepResult {
+  ok: boolean;
+  profile_path: string;
+  profile_key: string;
+  backup_path: string | null;
+  message: string;
+  warnings: string[];
 }
 
 export interface ValidatedDeepLink {

@@ -16,6 +16,8 @@ const AUTHORIZED_HOSTS: &[&str] = &[
     "objects.githubusercontent.com",
 ];
 
+const FABRIC_META_HOSTS: &[&str] = &["meta.fabricmc.net"];
+
 const ALLOWED_DEEP_LINK_ACTIONS: &[&str] = &[
     "play-solo",
     "play-friends",
@@ -58,6 +60,46 @@ pub fn validate_download_url(raw: &str) -> Result<Url, String> {
         return Err(format!("Untrusted download host rejected: {host}"));
     }
     Ok(parsed)
+}
+
+/// Validates an official Fabric Meta API URL used strictly to fetch loader version JSON.
+#[allow(dead_code)]
+pub fn validate_fabric_meta_url(raw: &str) -> Result<Url, String> {
+    let parsed = Url::parse(raw).map_err(|_| "Invalid Fabric Meta URL".to_string())?;
+    if parsed.scheme() != "https" {
+        return Err("Only HTTPS Fabric Meta URLs are permitted".to_string());
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("URLs containing embedded credentials are rejected".to_string());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "Fabric Meta URL is missing hostname".to_string())?
+        .to_ascii_lowercase();
+    if !FABRIC_META_HOSTS.iter().any(|allowed| *allowed == host) {
+        return Err(format!("Untrusted Fabric metadata host rejected: {host}"));
+    }
+    Ok(parsed)
+}
+
+/// Validates an Android application package name (e.g. `net.kdt.pojavlaunch`).
+#[allow(dead_code)]
+pub fn validate_android_package_name(pkg: &str) -> Result<String, String> {
+    let trimmed = pkg.trim();
+    if trimmed.is_empty() || trimmed.len() > 150 || !trimmed.contains('.') {
+        return Err("Invalid Android package name.".to_string());
+    }
+    let valid = trimmed.split('.').all(|seg| {
+        !seg.is_empty()
+            && seg.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && seg
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    });
+    if !valid {
+        return Err("Android package name contains invalid characters.".to_string());
+    }
+    Ok(trimmed.to_string())
 }
 
 /// Validates a relative path inside an instance directory against traversal,

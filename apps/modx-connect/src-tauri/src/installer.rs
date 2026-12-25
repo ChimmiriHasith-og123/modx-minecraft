@@ -1,4 +1,4 @@
-use crate::detector::find_prism_executable;
+use crate::launchers::find_adapter;
 use crate::library::{compute_dir_size_safe, now_epoch_secs, upsert_installed_game, InstalledGameRecord};
 use crate::manifest::{ManifestFileEntry, ValidatedManifest};
 use crate::security::{
@@ -99,19 +99,57 @@ fn write_cache_entry(cache_root: &Path, bytes: &[u8]) {
 async fn download_with_retry(
     client: &reqwest::Client,
     entry: &ManifestFileEntry,
+    part_path: &Path,
     cancel_flag: &AtomicBool,
     bytes_counter: &AtomicU64,
 ) -> Result<Vec<u8>, String> {
     let url = validate_download_url(&entry.download_url)?;
     let max_attempts = 3usize;
 
+    // Seed from existing verified partial file for resumable downloads
+    let mut bytes: Vec<u8> = std::fs::read(part_path).unwrap_or_default();
+    if bytes.len() as u64 > MAX_SINGLE_FILE_BYTES {
+        bytes.clear();
+        let _ = std::fs::remove_file(part_path);
+    }
+
     let mut last_err = String::from("Download failed");
     for attempt in 1..=max_attempts {
         if cancel_flag.load(Ordering::Relaxed) {
             return Err("Cancelled by user".to_string());
         }
-        let resp = match client.get(url.clone()).send().await {
-            Ok(r) if r.status().is_success() => r,
+        let mut req = client.get(url.clone());
+        let resuming_from = bytes.len() as u64;
+        if resuming_from > 0 {
+            req = req.header(reqwest::header::RANGE, format!("bytes={resuming_from}-"));
+        }
+
+        let resp = match req.send().await {
+            Ok(r) if r.status() == reqwest::StatusCode::PARTIAL_CONTENT => r,
+            Ok(r) if r.status().is_success() => {
+                // Server ignored Range and sent full body; restart cleanly
+                if resuming_from > 0 {
+                    bytes.clear();
+                }
+                r
+            }
+            Ok(r) if r.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE => {
+                // File may already be completely downloaded in .part
+                if verify_hashes(
+                    &bytes,
+                    entry.hashes.sha1.as_deref(),
+                    entry.hashes.sha512.as_deref(),
+                )
+                .is_ok()
+                {
+                    let _ = std::fs::remove_file(part_path);
+                    return Ok(bytes);
+                }
+                bytes.clear();
+                let _ = std::fs::remove_file(part_path);
+                last_err = "HTTP 416 — restarted download".to_string();
+                continue;
+            }
             Ok(r) => {
                 last_err = format!("HTTP {}", r.status());
                 if attempt < max_attempts {
@@ -128,26 +166,26 @@ async fn download_with_retry(
             }
         };
 
-        let mut bytes: Vec<u8> = Vec::new();
         let mut stream = resp.bytes_stream();
         let mut failed_stream = false;
-        let mut attempted_bytes = 0u64;
 
         while let Some(chunk_res) = stream.next().await {
             if cancel_flag.load(Ordering::Relaxed) {
+                let _ = std::fs::write(part_path, &bytes);
                 return Err("Cancelled by user".to_string());
             }
             match chunk_res {
                 Ok(chunk) => {
                     if (bytes.len() + chunk.len()) as u64 > MAX_SINGLE_FILE_BYTES {
+                        let _ = std::fs::remove_file(part_path);
                         return Err("Exceeds safety size limit".to_string());
                     }
-                    attempted_bytes = attempted_bytes.saturating_add(chunk.len() as u64);
                     bytes_counter.fetch_add(chunk.len() as u64, Ordering::Relaxed);
                     bytes.extend_from_slice(&chunk);
                 }
                 Err(_) => {
                     last_err = "Stream interrupted".to_string();
+                    let _ = std::fs::write(part_path, &bytes);
                     failed_stream = true;
                     break;
                 }
@@ -155,9 +193,6 @@ async fn download_with_retry(
         }
 
         if failed_stream {
-            if attempted_bytes > 0 {
-                bytes_counter.fetch_sub(attempted_bytes, Ordering::Relaxed);
-            }
             if attempt < max_attempts {
                 tokio::time::sleep(std::time::Duration::from_millis(400 * attempt as u64)).await;
             }
@@ -169,8 +204,10 @@ async fn download_with_retry(
             entry.hashes.sha1.as_deref(),
             entry.hashes.sha512.as_deref(),
         ) {
+            let _ = std::fs::remove_file(part_path);
             return Err(hash_err);
         }
+        let _ = std::fs::remove_file(part_path);
         return Ok(bytes);
     }
 
@@ -185,11 +222,17 @@ pub async fn install_manifest_safely(
     data_dir: &Path,
     manifest: &ValidatedManifest,
     target_instances_dir: &Path,
+    launcher_id: &str,
     confirm_existing: bool,
     concurrency: usize,
     server_address: Option<String>,
     cancel_flag: Arc<AtomicBool>,
 ) -> Result<InstallSummary, String> {
+    let resolved_launcher_id = if launcher_id.trim().is_empty() {
+        "sklauncher"
+    } else {
+        launcher_id.trim()
+    };
     let safe_folder_name = sanitize_instance_folder_name(&manifest.name);
     let instance_dir = target_instances_dir.join(&safe_folder_name);
 
@@ -245,22 +288,24 @@ pub async fn install_manifest_safely(
                 let rel = validate_safe_relative_path(&entry.path)
                     .map_err(|e| format!("{}: {e}", entry.title))?;
 
+                let staged_path = staging_dir.join(&rel);
+                if let Some(parent) = staged_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let part_path = staged_path.with_extension("part");
+
                 let (bytes, from_cache) = if let Some(cached) = read_cached_verified(&cache_root, &entry) {
                     cache_hits.fetch_add(1, Ordering::Relaxed);
                     bytes_counter.fetch_add(cached.len() as u64, Ordering::Relaxed);
                     (cached, true)
                 } else {
-                    let dl = download_with_retry(&client, &entry, &cancel_flag, &bytes_counter)
+                    let dl = download_with_retry(&client, &entry, &part_path, &cancel_flag, &bytes_counter)
                         .await
                         .map_err(|e| format!("{}: {e}", entry.title))?;
                     write_cache_entry(&cache_root, &dl);
                     (dl, false)
                 };
 
-                let staged_path = staging_dir.join(&rel);
-                if let Some(parent) = staged_path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
                 std::fs::write(&staged_path, &bytes)
                     .map_err(|_| format!("{}: failed to write staged file", entry.title))?;
 
@@ -324,15 +369,30 @@ pub async fn install_manifest_safely(
         });
     }
 
-    // Write minimal Prism instance.cfg metadata ONLY if creating a new instance
-    let cfg_path = instance_dir.join("instance.cfg");
-    if !cfg_path.exists() {
-        let cfg = format!(
-            "InstanceType=OneSix\nname={}\n",
-            manifest.name.replace(['\r', '\n'], " ")
-        );
-        let _ = std::fs::write(cfg_path, cfg);
+    // Write launcher-specific metadata only (never assume Prism instance.cfg for other launchers)
+    if resolved_launcher_id == "prism" {
+        let cfg_path = instance_dir.join("instance.cfg");
+        if !cfg_path.exists() {
+            let cfg = format!(
+                "InstanceType=OneSix\nname={}\n",
+                manifest.name.replace(['\r', '\n'], " ")
+            );
+            let _ = std::fs::write(cfg_path, cfg);
+        }
     }
+    let meta_path = instance_dir.join("modx-instance.json");
+    let meta = serde_json::json!({
+        "name": manifest.name,
+        "launcherId": resolved_launcher_id,
+        "minecraftVersion": manifest.minecraft_version,
+        "loader": manifest.loader,
+        "loaderVersion": manifest.loader_version,
+        "gameDir": mc_root.to_string_lossy().to_string(),
+    });
+    let _ = std::fs::write(
+        meta_path,
+        serde_json::to_string_pretty(&meta).unwrap_or_default(),
+    );
 
     // Commit staged files atomically per file (never touch saves/ worlds)
     let mut installed = 0usize;
@@ -373,7 +433,7 @@ pub async fn install_manifest_safely(
         project_id: None,
         instance_dir: instance_dir.to_string_lossy().to_string(),
         instances_root: target_instances_dir.to_string_lossy().to_string(),
-        launcher_id: "prism".to_string(),
+        launcher_id: resolved_launcher_id.to_string(),
         minecraft_version: manifest.minecraft_version.clone(),
         loader: manifest.loader.clone(),
         loader_version: manifest.loader_version.clone(),
@@ -384,7 +444,14 @@ pub async fn install_manifest_safely(
         health_status: "healthy".to_string(),
         server_address: validated_server,
     };
-    let _ = upsert_installed_game(data_dir, record);
+    let _ = upsert_installed_game(data_dir, record.clone());
+
+    // Best-effort profile preparation for launchers supporting safe profile metadata
+    if let Some(adapter) = find_adapter(resolved_launcher_id) {
+        if resolved_launcher_id == "prism" {
+            let _ = adapter.prepare_profile(&record, target_instances_dir, None);
+        }
+    }
 
     Ok(InstallSummary {
         instance_dir: instance_dir.to_string_lossy().to_string(),
@@ -395,34 +462,6 @@ pub async fn install_manifest_safely(
     })
 }
 
-/// Launches ONLY a verified fixed Prism Launcher executable path with sanitized arguments.
-pub fn open_prism_launcher() -> Result<(), String> {
-    let exe = find_prism_executable().ok_or_else(|| {
-        "Prism Launcher executable was not found in standard Windows locations.".to_string()
-    })?;
-    std::process::Command::new(exe)
-        .spawn()
-        .map_err(|e| format!("Failed to start Prism Launcher: {e}"))?;
-    Ok(())
-}
+// Launcher execution now lives exclusively in launchers.rs adapters so no command
+// ever falls back to an unavailable Prism Launcher.
 
-/// Launches a specific isolated Prism Launcher instance (and optional validated server address).
-pub fn launch_prism_instance(
-    instance_folder_name: &str,
-    server_address: Option<&str>,
-) -> Result<(), String> {
-    let exe = find_prism_executable().ok_or_else(|| {
-        "Prism Launcher executable was not found. Open Prism Launcher manually to play."
-            .to_string()
-    })?;
-    let safe_name = sanitize_instance_folder_name(instance_folder_name);
-    let mut cmd = std::process::Command::new(exe);
-    cmd.arg("-l").arg(safe_name);
-    if let Some(raw_addr) = server_address.filter(|s| !s.trim().is_empty()) {
-        let valid = validate_server_address(raw_addr)?;
-        cmd.arg("--server").arg(valid);
-    }
-    cmd.spawn()
-        .map_err(|e| format!("Failed to launch Prism Launcher instance: {e}"))?;
-    Ok(())
-}

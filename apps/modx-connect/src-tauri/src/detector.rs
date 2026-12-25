@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::process::Command;
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize)]
 pub struct DetectedLauncher {
     pub id: String,
@@ -24,6 +25,7 @@ pub struct DetectedJava {
     pub major_version: u32,
 }
 
+#[allow(dead_code)]
 pub fn find_prism_executable() -> Option<PathBuf> {
     let candidates = [
         dirs::data_local_dir()
@@ -37,6 +39,7 @@ pub fn find_prism_executable() -> Option<PathBuf> {
 }
 
 /// Returns the documented capability registry alongside actual filesystem detection results.
+#[allow(dead_code)]
 pub fn get_launcher_capabilities() -> Vec<DetectedLauncher> {
     let config_dir = dirs::config_dir();
     let home_dir = dirs::home_dir();

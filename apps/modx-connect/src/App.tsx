@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -25,6 +25,9 @@ import {
   Wrench,
   Link2,
   HardDrive,
+  ArrowLeftRight,
+  FileCheck2,
+  Smartphone,
 } from 'lucide-react';
 import { ConnectMascot, type MascotMood } from './ConnectMascot';
 import type {
@@ -35,6 +38,8 @@ import type {
   DoctorReport,
   InstalledGameRecord,
   InstallSummary,
+  LaunchOutcome,
+  ProfilePrepResult,
   ProgressPayload,
   RepairSummary,
   ValidatedDeepLink,
@@ -78,8 +83,9 @@ function playBeep(enabled: boolean, kind: 'ok' | 'warn') {
 
 const DEFAULT_PREFS: ConnectPreferences = {
   onboarding_completed: true,
-  preferred_launcher_id: 'prism',
+  preferred_launcher_id: '',
   preferred_instances_dir: '',
+  manual_launcher_paths: {},
   max_concurrency: 3,
   theme: 'dark',
   sound_enabled: true,
@@ -93,6 +99,7 @@ export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingApproved, setOnboardingApproved] = useState(false);
 
+  const [selectedLauncherId, setSelectedLauncherId] = useState('');
   const [targetDir, setTargetDir] = useState('');
   const [manifestPath, setManifestPath] = useState('');
   const [manifest, setManifest] = useState<ValidatedManifest | null>(null);
@@ -104,10 +111,13 @@ export default function App() {
   const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState<ProgressPayload | null>(null);
   const [summary, setSummary] = useState<InstallSummary | null>(null);
+  const [lastLaunch, setLastLaunch] = useState<LaunchOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [library, setLibrary] = useState<InstalledGameRecord[]>([]);
+  const [relinkTarget, setRelinkTarget] = useState<InstalledGameRecord | null>(null);
+  const [relinkLauncherId, setRelinkLauncherId] = useState('');
   const [uninstallTarget, setUninstallTarget] = useState<InstalledGameRecord | null>(null);
   const [deleteSavesChecked, setDeleteSavesChecked] = useState(false);
 
@@ -115,6 +125,49 @@ export default function App() {
   const [doctorReport, setDoctorReport] = useState<DoctorReport | null>(null);
   const [repairSummary, setRepairSummary] = useState<RepairSummary | null>(null);
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
+
+  const isAndroidUi = useMemo(
+    () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent),
+    []
+  );
+
+  const recommendedLauncher = useMemo(
+    () =>
+      launchers.find((l) => l.recommended) ??
+      launchers.find((l) => l.detected) ??
+      launchers[0],
+    [launchers]
+  );
+
+  const activeLauncher = useMemo(
+    () =>
+      launchers.find((l) => l.id === (selectedLauncherId || prefs.preferred_launcher_id)) ??
+      recommendedLauncher,
+    [launchers, selectedLauncherId, prefs.preferred_launcher_id, recommendedLauncher]
+  );
+
+  const compatibleLaunchers = useMemo(
+    () =>
+      launchers.filter((l) =>
+        isAndroidUi ? l.platform === 'android' : l.platform !== 'android'
+      ),
+    [launchers, isAndroidUi]
+  );
+
+  const refreshLaunchers = () => {
+    invoke<DetectedLauncher[]>('get_detected_launchers')
+      .then((list) => {
+        setLaunchers(list);
+        const rec = list.find((l) => l.recommended) ?? list.find((l) => l.detected) ?? list[0];
+        if (rec) {
+          setSelectedLauncherId((prev) => prev || rec.id);
+          if (rec.instances_dir) {
+            setTargetDir((prev) => prev || rec.instances_dir || '');
+          }
+        }
+      })
+      .catch(() => {});
+  };
 
   const refreshLibrary = () => {
     invoke<InstalledGameRecord[]>('get_installed_games')
@@ -134,25 +187,21 @@ export default function App() {
   }, [prefs.theme]);
 
   useEffect(() => {
-    invoke<DetectedLauncher[]>('get_detected_launchers')
-      .then((list) => {
-        setLaunchers(list);
-        const firstDetected = list.find((l) => l.detected && l.instances_dir) ?? list[0];
-        if (firstDetected?.instances_dir) {
-          setTargetDir((prev) => prev || firstDetected.instances_dir || '');
-        }
-      })
-      .catch(() => {});
-
-    invoke<DetectedJava[]>('detect_java_installs').then(setJavaList).catch(() => {});
-
     invoke<ConnectPreferences>('load_user_preferences')
       .then((loaded) => {
-        setPrefs(loaded);
+        setPrefs({
+          ...DEFAULT_PREFS,
+          ...loaded,
+          manual_launcher_paths: loaded.manual_launcher_paths ?? {},
+        });
+        if (loaded.preferred_launcher_id) setSelectedLauncherId(loaded.preferred_launcher_id);
         if (loaded.preferred_instances_dir) setTargetDir(loaded.preferred_instances_dir);
         if (!loaded.onboarding_completed) setShowOnboarding(true);
       })
       .catch(() => {});
+
+    refreshLaunchers();
+    invoke<DetectedJava[]>('detect_java_installs').then(setJavaList).catch(() => {});
 
     invoke<ValidatedDeepLink | null>('get_pending_deep_link')
       .then((dl) => {
@@ -178,20 +227,37 @@ export default function App() {
     setPrefs(next);
     try {
       await invoke<ConnectPreferences>('save_user_preferences', { prefs: next });
+      refreshLaunchers();
     } catch {
       // ignore inside pure browser preview
     }
   };
 
+  const handleSelectPreferredLauncher = async (launcherId: string) => {
+    setSelectedLauncherId(launcherId);
+    const chosen = launchers.find((l) => l.id === launcherId);
+    const nextDir = chosen?.instances_dir && !targetDir ? chosen.instances_dir : targetDir;
+    if (chosen?.instances_dir && !targetDir) {
+      setTargetDir(chosen.instances_dir);
+    }
+    await persistPrefs({
+      ...prefs,
+      preferred_launcher_id: launcherId,
+      preferred_instances_dir: nextDir,
+    });
+  };
+
   const completeOnboarding = async () => {
+    const chosenId = selectedLauncherId || recommendedLauncher?.id || '';
     const next: ConnectPreferences = {
       ...prefs,
       onboarding_completed: true,
+      preferred_launcher_id: chosenId,
       preferred_instances_dir: targetDir,
     };
     await persistPrefs(next);
     setShowOnboarding(false);
-    setNotice('Setup saved. You can adjust folders and concurrency anytime in Settings.');
+    setNotice('Setup saved. MODX Connect will remember your preferred launcher and folder.');
     playBeep(next.sound_enabled, 'ok');
   };
 
@@ -223,6 +289,29 @@ export default function App() {
     }
   };
 
+  const pickManualLauncherExe = async (launcherId: string) => {
+    setError(null);
+    const picked = await openDialog({
+      multiple: false,
+      filters: [{ name: 'Launcher Executable', extensions: ['exe', 'jar', 'AppImage'] }],
+    });
+    if (typeof picked === 'string') {
+      try {
+        const updated = await invoke<ConnectPreferences>('set_manual_launcher_path', {
+          launcherId,
+          path: picked,
+        });
+        setPrefs(updated);
+        refreshLaunchers();
+        setNotice(`Linked manual executable for ${launcherId}.`);
+        playBeep(prefs.sound_enabled, 'ok');
+      } catch (e) {
+        setError(String(e));
+        playBeep(prefs.sound_enabled, 'warn');
+      }
+    }
+  };
+
   const handleValidateDeepLink = async () => {
     setError(null);
     const trimmed = deepLinkInput.trim();
@@ -239,6 +328,84 @@ export default function App() {
     }
   };
 
+  const handleOpenSelectedLauncher = async (launcherId?: string) => {
+    setError(null);
+    try {
+      const outcome = await invoke<LaunchOutcome>('open_launcher', {
+        launcherId: launcherId ?? activeLauncher?.id ?? null,
+      });
+      setLastLaunch(outcome);
+      if (!outcome.ok) {
+        setError(outcome.message);
+        playBeep(prefs.sound_enabled, 'warn');
+      } else {
+        setNotice(outcome.message);
+        playBeep(prefs.sound_enabled, 'ok');
+      }
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const handlePlayInstance = async (game: InstalledGameRecord) => {
+    setError(null);
+    setLastLaunch(null);
+    try {
+      const outcome = await invoke<LaunchOutcome>('launch_instance', {
+        id: game.id,
+        launcherId: game.launcher_id || activeLauncher?.id || null,
+      });
+      setLastLaunch(outcome);
+      if (outcome.ok) {
+        setNotice(outcome.message);
+        playBeep(prefs.sound_enabled, 'ok');
+        refreshLibrary();
+      } else {
+        setError(outcome.message);
+        playBeep(prefs.sound_enabled, 'warn');
+      }
+    } catch (e) {
+      setError(String(e));
+      playBeep(prefs.sound_enabled, 'warn');
+    }
+  };
+
+  const handlePrepareProfile = async (game: InstalledGameRecord) => {
+    setError(null);
+    try {
+      const res = await invoke<ProfilePrepResult>('prepare_launcher_profile', {
+        id: game.id,
+        launcherBaseDir: null,
+      });
+      setNotice(res.warnings.length > 0 ? `${res.message} Note: ${res.warnings[0]}` : res.message);
+      playBeep(prefs.sound_enabled, 'ok');
+    } catch (e) {
+      setError(String(e));
+      playBeep(prefs.sound_enabled, 'warn');
+    }
+  };
+
+  const confirmRelink = async () => {
+    if (!relinkTarget || !relinkLauncherId) return;
+    setError(null);
+    try {
+      const updated = await invoke<InstalledGameRecord>('relink_instance', {
+        id: relinkTarget.id,
+        targetLauncherId: relinkLauncherId,
+      });
+      setNotice(`Connected '${updated.name}' to ${launcherDisplayName(updated.launcher_id)} — zero mods redownloaded.`);
+      setRelinkTarget(null);
+      refreshLibrary();
+      playBeep(prefs.sound_enabled, 'ok');
+    } catch (e) {
+      setError(String(e));
+      playBeep(prefs.sound_enabled, 'warn');
+    }
+  };
+
+  const launcherDisplayName = (id: string) =>
+    launchers.find((l) => l.id === id)?.name ?? id;
+
   const runInstall = async () => {
     if (!manifestPath || !targetDir) return;
     setError(null);
@@ -249,6 +416,7 @@ export default function App() {
       const res = await invoke<InstallSummary>('run_install', {
         manifestPath,
         targetInstancesDir: targetDir,
+        launcherId: activeLauncher?.id || null,
         confirmExisting: confirmOverwrite,
         concurrency: prefs.max_concurrency,
         serverAddress: serverAddress.trim() || null,
@@ -319,25 +487,25 @@ export default function App() {
     ? 'happy'
     : 'idle';
 
-  const navItems: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'install', label: 'Play & Install', icon: Play },
-    { id: 'library', label: `Installed (${library.length})`, icon: Library },
-    { id: 'doctor', label: 'Doctor', icon: Stethoscope },
-    { id: 'launchers', label: 'Launchers & Java', icon: Cpu },
-    { id: 'settings', label: 'Settings', icon: Settings },
+  const navItems: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'install', label: 'Play & Install', shortLabel: 'Install', icon: Play },
+    { id: 'library', label: `Installed (${library.length})`, shortLabel: 'Library', icon: Library },
+    { id: 'doctor', label: 'Doctor', shortLabel: 'Doctor', icon: Stethoscope },
+    { id: 'launchers', label: 'Launchers & Java', shortLabel: 'Launchers', icon: Cpu },
+    { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex">
-      {/* Sidebar */}
-      <aside className="w-56 shrink-0 border-r border-[var(--border)] bg-[var(--sidebar)] p-4 flex flex-col gap-5">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col md:flex-row">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:flex w-60 shrink-0 border-r border-[var(--border)] bg-[var(--sidebar)] p-4 flex-col gap-5">
         <div className="flex items-center gap-2.5">
           <ConnectMascot mood={mascotMood} size={40} />
           <div className="min-w-0">
             <div className="text-sm font-bold tracking-tight truncate">MODX Connect</div>
             <div className="text-[10px] text-[var(--accent-og)] flex items-center gap-1 font-medium">
               <Crown className="w-3 h-3 text-[var(--gold-og)]" />
-              Alpha · Unsigned
+              v0.1.0 · Unified Companion
             </div>
           </div>
         </div>
@@ -386,20 +554,41 @@ export default function App() {
 
         <button
           type="button"
-          onClick={() => invoke('launch_prism').catch((e) => setError(String(e)))}
-          className="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--elevated)] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          onClick={() => handleOpenSelectedLauncher(activeLauncher?.id)}
+          className="h-9 px-3 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--elevated)] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
         >
-          <ExternalLink className="w-3.5 h-3.5 text-[var(--accent)]" />
-          Open Prism Launcher
+          <ExternalLink className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+          <span className="truncate">Open {activeLauncher?.name ?? 'Launcher'}</span>
         </button>
       </aside>
 
+      {/* Mobile Header */}
+      <header className="md:hidden flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--sidebar)]">
+        <div className="flex items-center gap-2">
+          <ConnectMascot mood={mascotMood} size={30} />
+          <div>
+            <div className="text-sm font-bold leading-tight">MODX Connect</div>
+            <div className="text-[10px] text-[var(--text-muted)]">
+              {activeLauncher ? `Target: ${activeLauncher.name}` : 'Select launcher'}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => handleOpenSelectedLauncher(activeLauncher?.id)}
+          className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium inline-flex items-center gap-1"
+        >
+          <ExternalLink className="w-3.5 h-3.5 text-[var(--accent)]" />
+          Open
+        </button>
+      </header>
+
       {/* Main Content */}
-      <main className="flex-1 min-w-0 p-6 overflow-y-auto flex flex-col gap-5">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 pb-24 md:pb-6 overflow-y-auto flex flex-col gap-5">
         {notice && (
           <div className="p-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-xs flex items-center justify-between gap-2 connect-enter">
             <span>{notice}</span>
-            <button type="button" onClick={() => setNotice(null)} className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer">
+            <button type="button" onClick={() => setNotice(null)} className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer shrink-0">
               Dismiss
             </button>
           </div>
@@ -409,11 +598,45 @@ export default function App() {
           <div className="p-3.5 rounded-lg border border-red-500/40 bg-red-500/10 text-xs text-red-300 flex items-start justify-between gap-2 connect-enter">
             <span className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              {error}
+              <span>{error}</span>
             </span>
-            <button type="button" onClick={() => setError(null)} className="opacity-70 hover:opacity-100 cursor-pointer">
+            <button type="button" onClick={() => setError(null)} className="opacity-70 hover:opacity-100 cursor-pointer shrink-0">
               Dismiss
             </button>
+          </div>
+        )}
+
+        {/* Honest Launch Handoff Card */}
+        {lastLaunch && (
+          <div className="p-3.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--surface)] text-xs space-y-1.5 connect-enter">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold flex items-center gap-1.5">
+                {lastLaunch.ok ? (
+                  <CheckCircle2 className="w-4 h-4 text-[var(--accent)]" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-400" />
+                )}
+                {lastLaunch.launcher_name} — {lastLaunch.status.replace(/-/g, ' ')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLastLaunch(null)}
+                className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-[var(--text-muted)]">{lastLaunch.message}</p>
+            {lastLaunch.remaining_steps.length > 0 && (
+              <ol className="list-decimal list-inside space-y-0.5 text-[11px] text-[var(--text-muted)] pt-1">
+                {lastLaunch.remaining_steps.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ol>
+            )}
+            <p className="text-[10px] text-[var(--text-muted)] opacity-80">
+              Launch confirmation: pending inside {lastLaunch.launcher_name} (MODX never fakes game-running status).
+            </p>
           </div>
         )}
 
@@ -423,9 +646,18 @@ export default function App() {
             <header>
               <h1 className="text-xl font-bold tracking-tight">One-Click Safe Installer</h1>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Import a validated `.modx.json` or `.mrpack` manifest, reuse cached SHA-512 files across packs, and roll back cleanly on errors.
+                Choose your launcher once, import a `.modx.json` or `.mrpack` manifest, reuse cached SHA-512 files, and roll back cleanly on errors.
               </p>
             </header>
+
+            {isAndroidUi && (
+              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs flex items-start gap-2">
+                <Smartphone className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <strong>Android Companion Mode:</strong> Targets <strong>MJ Launcher</strong> (<code>git.artdeell.mjlaunch</code>) and <strong>PojavLauncher</strong> (<code>net.kdt.pojavlaunch</code>) using standard Android intents. Keep 2–3 GB RAM free for Android OS and test without heavy desktop shaders first.
+                </div>
+              </div>
+            )}
 
             {activeDeepLink && (
               <div className="p-3.5 rounded-xl border border-[var(--accent-og)]/40 bg-[var(--accent-og)]/10 text-xs space-y-1">
@@ -442,7 +674,7 @@ export default function App() {
 
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h2 className="text-sm font-semibold flex items-center gap-2">
                     <FileCode2 className="w-4 h-4 text-[var(--accent)]" />
                     1. Manifest
@@ -496,7 +728,7 @@ export default function App() {
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold flex items-center gap-2">
                     <FolderOpen className="w-4 h-4 text-[var(--accent-og)]" />
-                    2. Instances Directory
+                    2. Target Launcher & Folder
                   </h2>
                   <button
                     type="button"
@@ -506,13 +738,34 @@ export default function App() {
                     Browse
                   </button>
                 </div>
+
+                <div>
+                  <label className="block text-[10px] text-[var(--text-muted)] mb-1">
+                    Preferred launcher (never defaults to missing Prism)
+                  </label>
+                  <select
+                    value={activeLauncher?.id ?? ''}
+                    onChange={(e) => handleSelectPreferredLauncher(e.target.value)}
+                    className="w-full h-9 px-2.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-xs"
+                  >
+                    {compatibleLaunchers.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                        {l.detected ? ' (Detected)' : ' (Not detected)'}
+                        {l.recommended ? ' — Recommended' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <input
                   type="text"
                   value={targetDir}
                   onChange={(e) => setTargetDir(e.target.value)}
-                  placeholder="C:\Users\...\AppData\Roaming\PrismLauncher\instances"
+                  placeholder="Select approved instances directory…"
                   className="w-full h-9 px-3 rounded-md border border-[var(--border)] bg-[var(--bg)] text-xs font-mono"
                 />
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   <div>
                     <label className="block text-[10px] text-[var(--text-muted)] mb-1">Optional server host:port</label>
@@ -553,7 +806,7 @@ export default function App() {
             <section className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
                 <ShieldCheck className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                HTTPS allowlist, SHA-512 cache reuse, bounded retries, staging folder, and automatic rollback enabled.
+                Resumable HTTPS downloads, SHA-512 cache reuse, staging folder, and automatic rollback enabled.
               </div>
               {installing ? (
                 <button
@@ -572,7 +825,7 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-[var(--accent)] text-[#09120E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   {summary?.rolled_back ? <RotateCcw className="w-3.5 h-3.5" /> : null}
-                  {summary?.rolled_back ? 'Retry Safe Install' : 'Validate & Install Instance'}
+                  {summary?.rolled_back ? 'Retry Safe Install' : `Install for ${activeLauncher?.name ?? 'Launcher'}`}
                 </button>
               )}
             </section>
@@ -627,7 +880,7 @@ export default function App() {
             <header>
               <h1 className="text-xl font-bold tracking-tight">My Installed Games</h1>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Isolated instances installed via MODX Connect. Uninstalling preserves worlds by default.
+                Play respects each instance’s linked launcher. Switch launchers anytime without redownloading mods.
               </p>
             </header>
             {library.length === 0 ? (
@@ -637,75 +890,86 @@ export default function App() {
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                {library.map((game) => (
-                  <div key={game.id} className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-semibold truncate">{game.name}</h3>
-                        <p className="text-[11px] text-[var(--text-muted)]">
-                          Minecraft {game.minecraft_version} · {game.loader} · {formatBytes(game.installed_size_bytes)} · {game.file_count} files
-                        </p>
+                {library.map((game) => {
+                  const adapter = launchers.find((l) => l.id === game.launcher_id);
+                  return (
+                    <div key={game.id} className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold truncate">{game.name}</h3>
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            MC {game.minecraft_version} · {game.loader} · {launcherDisplayName(game.launcher_id)} · {formatBytes(game.installed_size_bytes)}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-[10px] font-medium px-2 py-0.5 rounded shrink-0 ${
+                            game.health_status === 'missing'
+                              ? 'bg-red-500/15 text-red-400'
+                              : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          }`}
+                        >
+                          {game.health_status}
+                        </span>
                       </div>
-                      <span
-                        className={`text-[10px] font-medium px-2 py-0.5 rounded shrink-0 ${
-                          game.health_status === 'missing'
-                            ? 'bg-red-500/15 text-red-400'
-                            : 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        }`}
-                      >
-                        {game.health_status}
-                      </span>
+                      <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap justify-between gap-2">
+                        <span>Last played: {formatEpoch(game.last_played_epoch)}</span>
+                        {game.server_address && <span className="font-mono">Server: {game.server_address}</span>}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border)]">
+                        <button
+                          type="button"
+                          onClick={() => handlePlayInstance(game)}
+                          className="h-7 px-2.5 rounded-md bg-[var(--accent)] text-[#09120E] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" /> Play ({launcherDisplayName(game.launcher_id)})
+                        </button>
+                        {adapter?.supports_profile_automation && (
+                          <button
+                            type="button"
+                            onClick={() => handlePrepareProfile(game)}
+                            className="h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <FileCheck2 className="w-3 h-3" /> Prepare Profile
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRelinkTarget(game);
+                            setRelinkLauncherId(game.launcher_id);
+                          }}
+                          className="h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ArrowLeftRight className="w-3 h-3" /> Switch Launcher
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => runDoctor(game.id)}
+                          className="h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Wrench className="w-3 h-3" /> Doctor
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => invoke('open_instance_folder', { path: game.instance_dir }).catch((e) => setError(String(e)))}
+                          className="h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <FolderOpen className="w-3 h-3" /> Folder
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUninstallTarget(game);
+                            setDeleteSavesChecked(false);
+                          }}
+                          className="h-7 px-2.5 rounded-md border border-red-500/40 text-red-400 text-[11px] inline-flex items-center gap-1 ml-auto cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" /> Uninstall
+                        </button>
+                      </div>
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap justify-between gap-2">
-                      <span>Last played: {formatEpoch(game.last_played_epoch)}</span>
-                      {game.server_address && <span className="font-mono">Server: {game.server_address}</span>}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border)]">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          invoke('launch_instance', {
-                            id: game.id,
-                            instanceFolderName: game.id,
-                            serverAddress: game.server_address,
-                          })
-                            .then(() => {
-                              setNotice(`Requested Prism launch for ${game.name}.`);
-                              refreshLibrary();
-                            })
-                            .catch((e) => setError(String(e)))
-                        }
-                        className="h-7 px-2.5 rounded-md bg-[var(--accent)] text-[#09120E] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Play className="w-3 h-3" /> Play
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => runDoctor(game.id)}
-                        className="h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Wrench className="w-3 h-3" /> Repair / Doctor
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => invoke('open_instance_folder', { path: game.instance_dir }).catch((e) => setError(String(e)))}
-                        className="h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <FolderOpen className="w-3 h-3" /> Folder
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUninstallTarget(game);
-                          setDeleteSavesChecked(false);
-                        }}
-                        className="h-7 px-2.5 rounded-md border border-red-500/40 text-red-400 text-[11px] inline-flex items-center gap-1 ml-auto cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" /> Uninstall
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -717,7 +981,7 @@ export default function App() {
             <header>
               <h1 className="text-xl font-bold tracking-tight">Installation Doctor</h1>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Deterministic checks for Java compatibility, missing launcher metadata, zero-byte downloads, duplicates, and memory hints.
+                Launcher-aware diagnostics for Java compatibility, profile metadata, corrupt downloads, duplicates, and memory hints.
               </p>
             </header>
             <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex flex-wrap items-center gap-3">
@@ -729,7 +993,7 @@ export default function App() {
                 <option value="">Select installed instance…</option>
                 {library.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.name} (MC {g.minecraft_version} · {g.loader})
+                    {g.name} ({launcherDisplayName(g.launcher_id)} · MC {g.minecraft_version})
                   </option>
                 ))}
               </select>
@@ -797,24 +1061,67 @@ export default function App() {
             <header>
               <h1 className="text-xl font-bold tracking-tight">Launchers, Java & Cache</h1>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Honest launcher capability registry, detected Java runtimes, and shared SHA-512 download cache.
+                Universal adapter registry covering Windows and Android launchers. Set your default or locate a launcher manually.
               </p>
             </header>
 
             <div className="space-y-2">
-              <h2 className="text-sm font-semibold">Detected Launchers</h2>
+              <h2 className="text-sm font-semibold">Launcher Adapters</h2>
               {launchers.map((l) => (
-                <div key={l.id} className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{l.name}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded border border-[var(--border)]">
-                      {l.detected ? 'Detected' : 'Not found'} · {l.support_level}
+                <div key={l.id} className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold flex items-center gap-2">
+                      {l.name}
+                      {l.recommended && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)]">
+                          Recommended
+                        </span>
+                      )}
+                      {activeLauncher?.id === l.id && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded border border-[var(--accent)]/40 text-[var(--accent)]">
+                          Default
+                        </span>
+                      )}
                     </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] px-2 py-0.5 rounded border border-[var(--border)]">
+                        {l.platform} · {l.detected ? 'Detected' : 'Not found'} · {l.support_level}
+                      </span>
+                      {l.platform !== 'android' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectPreferredLauncher(l.id)}
+                            className="h-6 px-2 rounded border border-[var(--border)] bg-[var(--elevated)] text-[10px] cursor-pointer"
+                          >
+                            Set Default
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => pickManualLauncherExe(l.id)}
+                            className="h-6 px-2 rounded border border-[var(--border)] text-[10px] cursor-pointer"
+                          >
+                            Locate
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <p className="text-[var(--text-muted)]">{l.notes}</p>
+                  {l.executable_path && (
+                    <div className="text-[10px] font-mono text-[var(--text-muted)] truncate">
+                      Executable: {l.executable_path}
+                    </div>
+                  )}
+                  {l.android_package_name && (
+                    <div className="text-[10px] font-mono text-[var(--text-muted)]">
+                      Android package: {l.android_package_name}
+                    </div>
+                  )}
                   <div className="text-[10px] text-[var(--text-muted)] flex flex-wrap gap-3">
                     <span>.mrpack: {l.mrpack_import ? 'Yes' : 'No'}</span>
                     <span>Isolated: {l.isolated_instances ? 'Yes' : 'No'}</span>
+                    <span>Profile auto: {l.supports_profile_automation ? 'Yes' : 'Manual'}</span>
                     <span>CLI Launch: {l.direct_launch_cli ? 'Yes' : 'Guided'}</span>
                     <span>Direct Join: {l.direct_server_join ? 'Yes' : 'Guided'}</span>
                   </div>
@@ -869,9 +1176,40 @@ export default function App() {
           <div className="space-y-4 connect-enter max-w-xl">
             <header>
               <h1 className="text-xl font-bold tracking-tight">Settings</h1>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">Preferences are stored locally in your OS app data directory.</p>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">Preferences are remembered locally across installs.</p>
             </header>
             <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] space-y-3 text-xs">
+              <div>
+                <label className="block text-[11px] text-[var(--text-muted)] mb-1">Preferred launcher</label>
+                <select
+                  value={activeLauncher?.id ?? ''}
+                  onChange={(e) => handleSelectPreferredLauncher(e.target.value)}
+                  className="w-full h-9 px-3 rounded-md border border-[var(--border)] bg-[var(--bg)]"
+                >
+                  {compatibleLaunchers.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} {l.detected ? '(Detected)' : '(Not found)'} {l.recommended ? '— Recommended' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {activeLauncher && activeLauncher.platform !== 'android' && (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[var(--text-muted)]">Manual executable override ({activeLauncher.name})</div>
+                    <div className="font-mono text-[10px] truncate">
+                      {prefs.manual_launcher_paths?.[activeLauncher.id] ?? activeLauncher.executable_path ?? 'Not set'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => pickManualLauncherExe(activeLauncher.id)}
+                    className="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-[11px] shrink-0 cursor-pointer"
+                  >
+                    Browse Exe
+                  </button>
+                </div>
+              )}
               <div>
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">Default instances folder</label>
                 <input
@@ -903,9 +1241,9 @@ export default function App() {
               </button>
             </div>
             <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs space-y-1">
-              <div className="font-semibold">Experimental Unsigned Build Notice</div>
+              <div className="font-semibold">Unsigned Experimental Build Notice</div>
               <p className="text-[var(--text-muted)]">
-                Alpha builds distributed via GitHub Actions are unsigned. Always verify release sources and never bypass OS security warnings for untrusted files.
+                Windows NSIS/MSI and Android APK artifacts built via GitHub Actions are unsigned. Always verify release sources. Physical Windows & Android device checks are still required before marking full automation verified.
               </p>
             </div>
           </div>
@@ -913,24 +1251,59 @@ export default function App() {
 
         <footer className="mt-auto pt-3 border-t border-[var(--border)] text-[11px] text-[var(--text-muted)] flex flex-wrap justify-between gap-2">
           <span>Created by Hasith Chimmiri (CreativeOG123) · MODX Ecosystem</span>
-          <span>Not affiliated with Mojang, Microsoft, or Prism Launcher</span>
+          <span>Not affiliated with Mojang, Microsoft, SKlauncher, or Prism Launcher</span>
         </footer>
       </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] bg-[var(--sidebar)]/95 backdrop-blur-sm grid grid-cols-5 px-1 py-1.5">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-md text-[10px] font-medium ${
+                active ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5" />
+              {item.shortLabel}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* First-Time Onboarding Modal */}
       {showOnboarding && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4 connect-enter">
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4 connect-enter max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-3">
               <ConnectMascot mood="happy" size={50} />
               <div>
                 <h2 className="text-base font-bold">Welcome to MODX Connect</h2>
-                <p className="text-xs text-[var(--text-muted)]">Review detected launchers & approve your instances folder.</p>
+                <p className="text-xs text-[var(--text-muted)]">Select your preferred launcher & approve your instances folder.</p>
               </div>
             </div>
             <div className="text-xs space-y-2 p-3 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
-              <div><strong>Detected launchers:</strong> {launchers.filter((l) => l.detected).map((l) => l.name).join(', ') || 'None detected yet (manual browse available)'}</div>
+              <div><strong>Detected launchers:</strong> {launchers.filter((l) => l.detected).map((l) => l.name).join(', ') || 'None detected yet (browse manually below)'}</div>
               <div><strong>Detected Java:</strong> {javaList.map((j) => `Java ${j.major_version}`).join(', ') || 'None auto-detected'}</div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium">Preferred launcher</label>
+              <select
+                value={selectedLauncherId || recommendedLauncher?.id || ''}
+                onChange={(e) => handleSelectPreferredLauncher(e.target.value)}
+                className="w-full h-9 px-3 rounded-md border border-[var(--border)] bg-[var(--bg)] text-xs"
+              >
+                {compatibleLaunchers.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} {l.detected ? '(Detected)' : '(Not detected)'} {l.recommended ? '— Recommended' : ''}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-medium">Approved instances folder</label>
@@ -957,7 +1330,7 @@ export default function App() {
                 onChange={(e) => setOnboardingApproved(e.target.checked)}
                 className="accent-[var(--accent)] mt-0.5"
               />
-              I approve MODX Connect reading/writing isolated modpack folders inside the directory above. Existing worlds are never overwritten.
+              I approve MODX Connect reading/writing isolated modpack folders inside the directory above. Existing worlds and launcher accounts are never overwritten.
             </label>
             <div className="flex justify-end gap-2">
               <button
@@ -967,6 +1340,45 @@ export default function App() {
                 className="h-9 px-4 rounded-md bg-[var(--accent)] text-[#09120E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
               >
                 Finish Setup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Switch Launcher Modal (Zero Redownload) */}
+      {relinkTarget && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4 connect-enter">
+            <h2 className="text-base font-bold">Switch Launcher for {relinkTarget.name}</h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Connects this existing isolated instance to another compatible launcher without redownloading mods or touching your worlds.
+            </p>
+            <select
+              value={relinkLauncherId}
+              onChange={(e) => setRelinkLauncherId(e.target.value)}
+              className="w-full h-9 px-3 rounded-md border border-[var(--border)] bg-[var(--bg)] text-xs"
+            >
+              {compatibleLaunchers.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name} {l.detected ? '(Detected)' : ''}
+                </option>
+              ))}
+            </select>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRelinkTarget(null)}
+                className="h-8 px-3 rounded-md border border-[var(--border)] text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmRelink}
+                className="h-8 px-3 rounded-md bg-[var(--accent)] text-[#09120E] text-xs font-semibold cursor-pointer"
+              >
+                Switch Launcher
               </button>
             </div>
           </div>

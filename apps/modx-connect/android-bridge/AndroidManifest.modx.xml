@@ -1,0 +1,29 @@
+<!--
+  MODX Connect Android Manifest additions for Tauri 2 Android builds.
+  Applied by .github/workflows/modx-connect.yml after `tauri android init`.
+  - Declares explicit <queries> visibility for PojavLauncher and MJ Launcher (Android 11+).
+  - Registers validated modx:// deep link intent filter.
+  - Registers .mrpack and .modx.json file import / share menu filters.
+  - Never requests MANAGE_EXTERNAL_STORAGE or bypasses scoped storage.
+-->
+<queries>
+    <package android:name="net.kdt.pojavlaunch" />
+    <package android:name="git.artdeell.mjlaunch" />
+</queries>
+
+<!-- Place inside MainActivity -->
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="modx" android:host="connect" />
+</intent-filter>
+
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="application/x-modrinth-modpack+zip" />
+    <data android:mimeType="application/json" />
+    <data android:pathPattern=".*\\.mrpack" />
+    <data android:pathPattern=".*\\.modx\\.json" />
+</intent-filter>

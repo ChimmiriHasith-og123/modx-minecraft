@@ -1,52 +1,126 @@
 import React from 'react';
-import { Download, CheckCircle2, XCircle, ExternalLink, ShieldCheck, Minus } from 'lucide-react';
+import {
+  Download,
+  CheckCircle2,
+  XCircle,
+  ExternalLink,
+  ShieldCheck,
+  Minus,
+  Monitor,
+  Smartphone,
+  Globe,
+} from 'lucide-react';
 import { LAUNCHER_CAPABILITIES } from '../../packages/core/index.ts';
 import { useWorkspace } from '../context/WorkspaceContext.tsx';
 import { formatBytes, formatRelativeDate } from '../lib/format.ts';
+import { detectTargetPlatform, loadPreferredLauncherId, savePreferredLauncherId } from '../lib/runtime.ts';
 import { Button, EmptyState } from '../components/UI.tsx';
 
 export const DownloadsPage: React.FC = () => {
   const { downloadHistory, setRoute } = useWorkspace();
+  const [platform] = React.useState(() => detectTargetPlatform());
+  const [preferredLauncher, setPreferredLauncher] = React.useState(() =>
+    loadPreferredLauncherId(platform)
+  );
+
+  const handleLauncherChange = (id: string) => {
+    setPreferredLauncher(id);
+    savePreferredLauncherId(id);
+  };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Downloads & Exports</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Downloads & Install</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-          Real browser-generated archives, MODX Connect desktop info, and documented launcher capabilities.
+          Use MODX directly in your browser, or install the unified MODX app on Windows or Android for automatic local installation.
         </p>
       </div>
 
-      {/* MODX Connect Desktop Companion Card */}
-      <section className="p-5 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent-soft)]/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-[var(--text)]">MODX Connect (Desktop Companion)</h2>
+      {/* Unified Two-Choice Product Section */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="p-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+            <Globe className="w-4 h-4 text-[var(--accent)]" />
+            1. Use in Browser
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed flex-1">
+            Discover mods, build packs with AI, inspect compatibility, and hand off directly via <code className="font-mono">modx://</code> links or optional manual exports. Zero installation required.
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => setRoute('modpacks')}>
+            Open My Modpacks
+          </Button>
+        </div>
+
+        <div className="p-5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/20 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+              <Monitor className="w-4 h-4 text-[var(--accent)]" />
+              2. Windows App (NSIS / MSI)
+            </span>
             <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)]">
-              Experimental Alpha · Unsigned · Windows
+              v0.1.0 · Unsigned
             </span>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            Lightweight Tauri 2 + Rust companion that validates <code className="font-mono">.modx.json</code> and <code className="font-mono">.mrpack</code> manifests, checks SHA hashes, caches mods across packs, runs Installation Doctor, and bridges Prism Launcher. Your browser cannot detect whether Connect is installed; when unavailable, standard <code className="font-mono">.mrpack</code> exports always work directly in supported launchers.
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed flex-1">
+            Unified Tauri 2 companion supporting <strong>SKlauncher</strong> (safe <code className="font-mono">launcher_profiles.json</code> merge), <strong>Prism Launcher</strong>, Modrinth App, CurseForge, and ATLauncher with resumable downloads &amp; rollback.
           </p>
-          <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5 pt-1">
+          <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-            Source workspace lives in <code className="font-mono">apps/modx-connect</code>. Build via the GitHub Actions workflow <code className="font-mono">modx-connect.yml</code>. Unsigned builds are clearly labeled.
+            Built via GitHub Actions (<code className="font-mono">modx-connect.yml</code> → Windows artifact)
+          </span>
+        </div>
+
+        <div className="p-5 rounded-xl border border-[#A56AEF]/35 bg-[#A56AEF]/10 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+              <Smartphone className="w-4 h-4 text-[#C69AF9]" />
+              3. Android App (APK)
+            </span>
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)]">
+              v0.1.0 · Device test pending
+            </span>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed flex-1">
+            Real Tauri 2 Android build targeting <strong>MJ Launcher</strong> (<code className="font-mono">git.artdeell.mjlaunch</code>) and <strong>PojavLauncher</strong> (<code className="font-mono">net.kdt.pojavlaunch</code>) with scoped-storage safety, <code className="font-mono">.mrpack</code> share handoff, and low-RAM guidance.
+          </p>
+          <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#C69AF9] shrink-0" />
+            Built via GitHub Actions (<code className="font-mono">modx-connect.yml</code> → APK artifact)
+          </span>
+        </div>
+      </section>
+
+      {/* Default Launcher Preference */}
+      <section className="p-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[var(--text)]">Default launcher preference</h2>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Remembered for Play actions and install guides. Detected platform: <span className="capitalize font-medium text-[var(--text)]">{platform}</span>.
           </p>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => setRoute('modpacks')} className="shrink-0">
-          Open My Modpacks
-        </Button>
+        <select
+          value={preferredLauncher}
+          onChange={(e) => handleLauncherChange(e.target.value)}
+          aria-label="Preferred launcher"
+          className="h-9 px-3 rounded-md border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] min-w-[220px]"
+        >
+          {LAUNCHER_CAPABILITIES.map((cap) => (
+            <option key={cap.id} value={cap.id}>
+              {cap.name} ({cap.platform})
+            </option>
+          ))}
+        </select>
       </section>
 
       {downloadHistory.length === 0 ? (
         <EmptyState
           icon={<Download className="w-5 h-5" />}
           title="No exports recorded yet"
-          description="Export a .mrpack archive, lockfile, or server manifest from MODX Studio or Sync to see it here."
+          description="Export a .mrpack archive, lockfile, or server manifest from My Modpacks or Sync to see it here."
           action={
             <Button variant="primary" size="sm" onClick={() => setRoute('modpacks')}>
-              Open Studio
+              Open My Modpacks
             </Button>
           }
         />
@@ -93,16 +167,16 @@ export const DownloadsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Documented Launcher Capability Registry */}
+      {/* Universal Launcher Capability Registry */}
       <section className="p-5 rounded-lg border border-[var(--border)] bg-[var(--surface)] space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-[var(--text)]">Launcher capability registry</h2>
+          <h2 className="text-base font-semibold text-[var(--text)]">Universal Launcher Adapter Registry</h2>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            MODX keeps Minecraft ownership and authentication strictly inside your chosen launcher.
+            Every launcher uses its own documented adapter. Authentication stays strictly inside your chosen launcher.
           </p>
         </div>
         <div className="overflow-x-auto rounded-md border border-[var(--border-subtle)]">
-          <table className="w-full text-left text-xs min-w-[760px]">
+          <table className="w-full text-left text-xs min-w-[780px]">
             <thead className="bg-[var(--bg)] text-[var(--text-muted)] border-b border-[var(--border-subtle)]">
               <tr>
                 <th className="py-2.5 px-3 font-medium">Launcher</th>
@@ -135,10 +209,8 @@ export const DownloadsPage: React.FC = () => {
                   <td className="py-2.5 px-3 capitalize whitespace-nowrap">
                     <span
                       className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${
-                        cap.supportLevel === 'primary'
+                        cap.supportLevel === 'primary' || cap.supportLevel === 'supported'
                           ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : cap.supportLevel === 'supported'
-                          ? 'bg-[var(--surface)] border border-[var(--accent)]/40 text-[var(--text)]'
                           : 'bg-[var(--bg)] border border-[var(--border)] text-[var(--text-muted)]'
                       }`}
                     >
@@ -162,10 +234,9 @@ export const DownloadsPage: React.FC = () => {
         </div>
         <p className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
           <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-          Browsers cannot directly access launcher folders or launch Java. MODX Connect bridges only documented Windows paths after explicit user approval. Android launchers receive manual scoped-storage guides only (no Android APK is claimed).
+          GitHub Actions builds unsigned Windows (NSIS/MSI) and Android (APK) artifacts. Physical Windows and Android device gameplay checks remain required before declaring full automation complete.
         </p>
       </section>
     </div>
   );
 };
-

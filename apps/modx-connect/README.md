@@ -1,33 +1,32 @@
-# MODX Connect (Experimental Desktop Companion)
+# MODX Connect (Windows & Android)
 
-MODX Connect is a lightweight, standalone **Tauri 2 + Rust + React TypeScript** desktop companion for the MODX ecosystem. It bridges exported `.modx.json` and `.mrpack` manifests with existing installed Minecraft launchers — starting with **Windows** and **Prism Launcher**.
+MODX Connect is the unified **Tauri 2 + Rust + React TypeScript** companion for the MODX ecosystem. It validates `.modx.json` and `.mrpack` manifests, downloads verified files with resumable HTTP Range support and SHA-512 caching, preserves existing worlds, and dispatches every Play action through an extensible **Launcher Adapter Registry** (never defaulting to an unavailable Prism Launcher).
 
-MODX Connect does **not** rebuild Minecraft, replace launchers, bypass authentication/ownership, or execute arbitrary manifest commands.
+## Supported Launcher Adapters
 
-## Status
+| Launcher | Platform | Package / Format | Automation Level |
+| --- | --- | --- | --- |
+| **SKlauncher** | Windows | `launcher_profiles.json` + `--workDir` | Auto-detection, safe non-destructive profile merge (when closed), opens SKlauncher cleanly |
+| **Prism Launcher** | Cross-platform | `instance.cfg` + `.mrpack` | Auto-detection, isolated instance, documented `-l` & `--server` CLI launch |
+| **Modrinth App** | Cross-platform | `.mrpack` | Auto-detection & guided handoff |
+| **CurseForge App** | Cross-platform | CurseForge ZIP | Auto-detection & guided handoff |
+| **ATLauncher** | Cross-platform | `.mrpack` | Auto-detection & guided handoff |
+| **Official Minecraft Launcher** | Cross-platform | `launcher_profiles.json` | Manual-only / isolated Game Directory |
+| **MJ Launcher** | Android | `git.artdeell.mjlaunch` | `.mrpack` share handoff + standard Android launch intent (`ModxLauncherBridge.kt`) |
+| **PojavLauncher** | Android | `net.kdt.pojavlaunch` | `launcher_profiles.json` compatibility + standard Android launch intent (`ModxLauncherBridge.kt`) |
 
-- **Phase**: Experimental source workspace (unsigned builds)
-- **Supported target**: Windows 10/11 + Prism Launcher (`%APPDATA%\PrismLauncher\instances`) + manual instance directory selection
-- **Build environment note**: Rust (`rustc`/`cargo`) is not installed inside the web preview container, so native compilation, Windows installer packaging, and live Minecraft gameplay launch tests were **not** executed there. Run the GitHub Actions workflow `.github/workflows/modx-connect.yml` or build locally on Windows with Rust + WebView2.
+## Security & Honesty Principles
 
-## Security Guarantees
+- Never invents undocumented CLI flags or Android intents.
+- Never bypasses Android scoped storage or requests `MANAGE_EXTERNAL_STORAGE`.
+- Never collects Minecraft passwords or redistributes third-party JARs.
+- Always distinguishes opening a launcher window from confirming Minecraft booted (`launch_confirmed: false`).
+- Always backs up `launcher_profiles.json` to `launcher_profiles.json.modx.bak` before non-destructive merging.
 
-- Only HTTPS download URLs from authorized hosts (`cdn.modrinth.com`, `edge.forgecdn.net`, `mediafilez.forgecdn.net`, `github.com`, `objects.githubusercontent.com`) are permitted.
-- Relative archive paths are strictly validated against traversal (`..`, drive letters, absolute paths, null bytes).
-- Files are downloaded into a staging folder, verified by SHA-512 / SHA-1 hash when provided, and committed only after verification.
-- Existing instance worlds are never overwritten without backup; failed installations roll back cleanly.
-- Zero arbitrary shell/command execution from manifests.
+## Builds (GitHub Actions)
 
-## Local Build (Windows)
+Workflow: `.github/workflows/modx-connect.yml`
+- **Windows:** Unsigned NSIS (`.exe`) and MSI (`.msi`) installers (`v0.1.0`).
+- **Android:** Unsigned arm64 `.apk` initialized via Tauri 2 Android + `android-bridge/`.
 
-```bash
-cd apps/modx-connect
-npm ci
-npm run tauri build
-```
-
-Prerequisites: Node.js 22+, Rust stable toolchain (MSVC), WebView2 runtime. The repository folder/name must **not** end with a trailing period (`.`), as Windows NTFS disallows trailing periods in directory names and breaks `actions/checkout@v4`.
-
----
-
-Created by **Hasith Chimmiri (CreativeOG123)** — Creator & Lead Developer of MODX.
+> Physical Windows launch tests (SKlauncher/Prism) and physical Android device tests (MJ Launcher/PojavLauncher) remain required before claiming runtime automation is verified.
