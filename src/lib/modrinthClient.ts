@@ -293,9 +293,44 @@ export interface UnifiedSearchResponse extends SearchResponse {
   errors?: Record<string, string>;
 }
 
-export async function searchUnified(
+// Client-side bounded stale-while-revalidate cache + in-flight deduplication
+interface ClientCacheEntry {
+  data: UnifiedSearchResponse;
+  expiresAt: number;
+  staleUntil: number;
+}
+
+const CLIENT_CACHE_MAX = 150;
+const CLIENT_FRESH_MS = 60_000;
+const CLIENT_STALE_MS = 300_000;
+const clientSearchCache = new Map<string, ClientCacheEntry>();
+const clientInflight = new Map<string, Promise<UnifiedSearchResponse>>();
+
+function pruneClientCache() {
+  if (clientSearchCache.size <= CLIENT_CACHE_MAX) return;
+  const now = Date.now();
+  for (const [k, v] of clientSearchCache) {
+    if (v.staleUntil < now) clientSearchCache.delete(k);
+  }
+  while (clientSearchCache.size > CLIENT_CACHE_MAX) {
+    const oldest = clientSearchCache.keys().next().value;
+    if (oldest === undefined) break;
+    clientSearchCache.delete(oldest);
+  }
+}
+
+export function clearClientSearchCache(): void {
+  clientSearchCache.clear();
+  clientInflight.clear();
+}
+
+export function getClientSearchCacheStats(): { entries: number; inflight: number } {
+  return { entries: clientSearchCache.size, inflight: clientInflight.size };
+}
+
+function buildUnifiedQueryParams(
   opts: SearchOptions & { provider?: 'all' | 'modrinth' | 'curseforge' }
-): Promise<UnifiedSearchResponse> {
+): { params: URLSearchParams; key: string } {
   const facets: string[][] = [];
   if (opts.projectType && opts.projectType !== 'all') facets.push([`project_type:${opts.projectType}`]);
   if (opts.loader && opts.loader !== 'all') facets.push([`categories:${opts.loader}`]);
@@ -315,9 +350,206 @@ export async function searchUnified(
   if (opts.mcVersion) params.set('mcVersion', opts.mcVersion);
   if (facets.length > 0) params.set('facets', JSON.stringify(facets));
 
-  const res = await fetch(`/api/unified/search?${params.toString()}`, { signal: opts.signal });
-  const data = (await parseJsonOrThrow(res)) as UnifiedSearchResponse;
-  return data;
+  return { params, key: params.toString() };
+}
+
+function fetchUnifiedCached(
+  opts: SearchOptions & { provider?: 'all' | 'modrinth' | 'curseforge' },
+  forceNetwork = false
+): Promise<UnifiedSearchResponse> {
+  const { params, key } = buildUnifiedQueryParams(opts);
+  const now = Date.now();
+  const cached = clientSearchCache.get(key);
+
+  if (!forceNetwork && cached && cached.expiresAt > now) {
+    return Promise.resolve(cached.data);
+  }
+
+  const startFetch = (): Promise<UnifiedSearchResponse> => {
+    const existing = clientInflight.get(key);
+    if (existing) return existing;
+
+    const p = fetch(`/api/unified/search?${params.toString()}`, { signal: opts.signal })
+      .then((res) => parseJsonOrThrow(res) as Promise<UnifiedSearchResponse>)
+      .then((data) => {
+        const ts = Date.now();
+        clientSearchCache.set(key, {
+          data,
+          expiresAt: ts + CLIENT_FRESH_MS,
+          staleUntil: ts + CLIENT_FRESH_MS + CLIENT_STALE_MS,
+        });
+        pruneClientCache();
+        return data;
+      })
+      .finally(() => {
+        clientInflight.delete(key);
+      });
+
+    clientInflight.set(key, p);
+    return p;
+  };
+
+  if (!forceNetwork && cached && cached.staleUntil > now) {
+    // Serve stale immediately; refresh in background without abort signal
+    const bg = buildUnifiedQueryParams(opts);
+    if (!clientInflight.has(bg.key)) {
+      const p = fetch(`/api/unified/search?${bg.params.toString()}`)
+        .then((res) => parseJsonOrThrow(res) as Promise<UnifiedSearchResponse>)
+        .then((data) => {
+          const ts = Date.now();
+          clientSearchCache.set(bg.key, {
+            data,
+            expiresAt: ts + CLIENT_FRESH_MS,
+            staleUntil: ts + CLIENT_FRESH_MS + CLIENT_STALE_MS,
+          });
+          pruneClientCache();
+          return data;
+        })
+        .catch(() => cached.data)
+        .finally(() => {
+          clientInflight.delete(bg.key);
+        });
+      clientInflight.set(bg.key, p);
+    }
+    return Promise.resolve(cached.data);
+  }
+
+  return startFetch();
+}
+
+export async function searchUnified(
+  opts: SearchOptions & { provider?: 'all' | 'modrinth' | 'curseforge' }
+): Promise<UnifiedSearchResponse> {
+  return fetchUnifiedCached(opts);
+}
+
+function interleaveUnique(
+  mrHits: ModProjectSummary[],
+  cfHits: ModProjectSummary[],
+  limit: number
+): ModProjectSummary[] {
+  const combined: ModProjectSummary[] = [];
+  const maxLen = Math.max(mrHits.length, cfHits.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    if (i < mrHits.length) combined.push(mrHits[i]);
+    if (i < cfHits.length) combined.push(cfHits[i]);
+  }
+  const seen = new Set<string>();
+  const out: ModProjectSummary[] = [];
+  for (const item of combined) {
+    const key = `${item.project_type}:${item.title.toLowerCase().replace(/[^a-z0-9]+/g, '')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Progressive concurrent search:
+ * When provider === 'all', queries Modrinth and CurseForge independently and
+ * emits partial results from whichever source responds first, then merges both.
+ */
+export async function searchUnifiedProgressive(
+  opts: SearchOptions & { provider?: 'all' | 'modrinth' | 'curseforge' },
+  onPartial?: (partial: UnifiedSearchResponse, pendingProviders: string[]) => void
+): Promise<UnifiedSearchResponse> {
+  const provider = opts.provider ?? 'all';
+  if (provider !== 'all') {
+    return fetchUnifiedCached(opts);
+  }
+
+  const limit = opts.limit ?? 24;
+  const perProviderLimit = Math.max(6, Math.ceil(limit / 2) + 2);
+  let mrRes: UnifiedSearchResponse | null = null;
+  let cfRes: UnifiedSearchResponse | null = null;
+  const pending = new Set<string>(['modrinth', 'curseforge']);
+  const errors: Record<string, string> = {};
+
+  const buildCombined = (): UnifiedSearchResponse => {
+    const mrHits = mrRes?.hits ?? [];
+    const cfHits = cfRes?.hits ?? [];
+    const mergedHits =
+      mrHits.length > 0 && cfHits.length > 0
+        ? interleaveUnique(mrHits, cfHits, limit)
+        : [...mrHits, ...cfHits].slice(0, limit);
+    return {
+      hits: mergedHits,
+      offset: opts.offset ?? 0,
+      limit,
+      total_hits: Number(mrRes?.total_hits ?? 0) + Number(cfRes?.total_hits ?? 0),
+      providers: {
+        modrinth: { searched: true, count: mrHits.length },
+        curseforge: {
+          searched: Boolean(cfRes?.providers?.curseforge?.configured ?? true),
+          configured: cfRes?.providers?.curseforge?.configured ?? !errors.curseforge?.includes('CURSEFORGE_API_KEY'),
+          count: cfHits.length,
+        },
+      },
+      errors: Object.keys(errors).length > 0 ? { ...errors } : undefined,
+    };
+  };
+
+  const emitIfAlive = () => {
+    if (opts.signal?.aborted) return;
+    if (onPartial) onPartial(buildCombined(), Array.from(pending));
+  };
+
+  const mrTask = fetchUnifiedCached({ ...opts, provider: 'modrinth', limit: perProviderLimit })
+    .then((res) => {
+      mrRes = res;
+      if (res.errors?.modrinth) errors.modrinth = res.errors.modrinth;
+    })
+    .catch((err) => {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      errors.modrinth = err instanceof Error ? err.message : 'Modrinth search failed.';
+    })
+    .finally(() => {
+      pending.delete('modrinth');
+      if (pending.size > 0 && (mrRes?.hits.length ?? 0) > 0) {
+        emitIfAlive();
+      }
+    });
+
+  const cfTask = fetchUnifiedCached({ ...opts, provider: 'curseforge', limit: perProviderLimit })
+    .then((res) => {
+      cfRes = res;
+      if (res.errors?.curseforge) errors.curseforge = res.errors.curseforge;
+    })
+    .catch((err) => {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      errors.curseforge = err instanceof Error ? err.message : 'CurseForge search failed.';
+    })
+    .finally(() => {
+      pending.delete('curseforge');
+      if (pending.size > 0 && (cfRes?.hits.length ?? 0) > 0) {
+        emitIfAlive();
+      }
+    });
+
+  await Promise.all([mrTask, cfTask]);
+  if (opts.signal?.aborted) {
+    throw new DOMException('Search aborted', 'AbortError');
+  }
+  const finalResult = buildCombined();
+  if (finalResult.hits.length === 0 && Object.keys(errors).length === 2) {
+    throw new Error(Object.values(errors).join(' · '));
+  }
+  return finalResult;
+}
+
+export function prefetchUnifiedPage(
+  opts: SearchOptions & { provider?: 'all' | 'modrinth' | 'curseforge' }
+): void {
+  const provider = opts.provider ?? 'all';
+  if (provider === 'all') {
+    const perLimit = Math.max(6, Math.ceil((opts.limit ?? 24) / 2) + 2);
+    fetchUnifiedCached({ ...opts, provider: 'modrinth', limit: perLimit }).catch(() => {});
+    fetchUnifiedCached({ ...opts, provider: 'curseforge', limit: perLimit }).catch(() => {});
+  } else {
+    fetchUnifiedCached(opts).catch(() => {});
+  }
 }
 
 export async function getUnifiedProjectWithTeam(
@@ -351,6 +583,7 @@ export async function getUnifiedProjectVersions(
 }
 
 export async function clearModrinthCache(): Promise<void> {
+  clearClientSearchCache();
   await fetch('/api/modrinth/cache/clear', { method: 'POST' });
 }
 

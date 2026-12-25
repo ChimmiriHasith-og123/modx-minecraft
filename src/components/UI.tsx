@@ -86,6 +86,7 @@ export const ModIcon: React.FC<{
       src={src}
       alt={alt}
       loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={`${dims} shrink-0 object-cover bg-[var(--elevated)] border border-[var(--border-subtle)] ${className}`}

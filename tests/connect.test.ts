@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 import {
   LAUNCHER_CAPABILITIES,
+  buildManualInstallGuide,
+  buildModrinthIndex,
   buildModxConnectDeepLink,
   computeConnectUpdateDiff,
   decodeMultiplayerJoinCode,
   encodeMultiplayerJoinCode,
+  exportDedicatedServerPackageBlob,
+  exportManualInstallZipBlob,
   getRequiredJavaMajorVersion,
   parseAndValidateDeepLink,
   sanitizeServerAddress,
+  type Modpack,
   type PackModEntry,
 } from '../packages/core/index.ts';
 
@@ -101,13 +107,66 @@ describe('Multiplayer join codes', () => {
 });
 
 describe('Launcher capabilities & Java requirement helper', () => {
-  it('exposes honest launcher capability entries', () => {
+  it('exposes honest launcher capability entries including SKlauncher and Android launchers', () => {
     const prism = LAUNCHER_CAPABILITIES.find((c) => c.id === 'prism');
+    const sk = LAUNCHER_CAPABILITIES.find((c) => c.id === 'sklauncher');
     const official = LAUNCHER_CAPABILITIES.find((c) => c.id === 'minecraft-official');
+    const pojav = LAUNCHER_CAPABILITIES.find((c) => c.id === 'pojavlauncher');
+    const mj = LAUNCHER_CAPABILITIES.find((c) => c.id === 'mj-launcher');
     expect(prism?.supportLevel).toBe('primary');
     expect(prism?.directLaunchCli).toBe(true);
-    expect(official?.supportLevel).toBe('guided');
+    expect(sk?.platform).toBe('windows');
+    expect(sk?.directLaunchCli).toBe(false);
+    expect(sk?.automatedLaunch).toBe('manual-only');
+    expect(official?.supportLevel).toBe('manual-only');
     expect(official?.directLaunchCli).toBe(false);
+    expect(pojav?.platform).toBe('android');
+    expect(pojav?.automatedInstall).toBe('unavailable');
+    expect(mj?.platform).toBe('android');
+    expect(mj?.automatedLaunch).toBe('unavailable');
+  });
+
+  it('supports open-instance deep-link action safely', () => {
+    const uri = buildModxConnectDeepLink({
+      action: 'open-instance',
+      projectId: 'pack-99',
+      name: 'Skyblock',
+      minecraftVersion: '1.21.1',
+      loader: 'fabric',
+    });
+    const parsed = parseAndValidateDeepLink(uri);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.action).toBe('open-instance');
+      expect(parsed.data.projectId).toBe('pack-99');
+    }
+  });
+
+  it('builds tailored Windows SKlauncher and Android PojavLauncher manual guides', () => {
+    const pack = {
+      name: 'Lean Adventure',
+      minecraftVersion: '1.21.1',
+      loader: 'fabric' as const,
+      mods: [makeMod({ projectType: 'mod' }), makeMod({ projectId: 'r1', projectType: 'resourcepack', slug: 'rp' })],
+    };
+    const winGuide = buildManualInstallGuide(pack, {
+      platform: 'windows',
+      launcherId: 'sklauncher',
+      target: 'client',
+      instanceMode: 'new',
+    });
+    expect(winGuide.requiredJavaMajor).toBe(21);
+    expect(winGuide.steps.some((s) => s.includes('SKlauncher'))).toBe(true);
+    expect(winGuide.folderTree.some((line) => line.includes('resourcepacks/'))).toBe(true);
+
+    const androidGuide = buildManualInstallGuide(pack, {
+      platform: 'android',
+      launcherId: 'pojavlauncher',
+      target: 'client',
+      instanceMode: 'new',
+    });
+    expect(androidGuide.platform).toBe('android');
+    expect(androidGuide.basePathHint.toLowerCase()).toContain('scoped storage');
   });
 
   it('determines recommended Java major version across MC releases', () => {
@@ -138,5 +197,52 @@ describe('Connect update diff engine', () => {
     expect(diff.toAdd.map((m) => m.projectId)).toEqual(['d']);
     expect(diff.toRemove.map((m) => m.projectId)).toEqual(['c']);
     expect(diff.worldsPreserved).toBe(true);
+  });
+});
+
+describe('Export correctness and README-FIRST.md', () => {
+  const basePack: Modpack = {
+    id: 'test-pack',
+    name: 'Test Stabilization Pack',
+    description: 'Verification pack',
+    minecraftVersion: '1.21.1',
+    loader: 'fabric',
+    createdAt: '2026-12-25T00:00:00.000Z',
+    updatedAt: '2026-12-25T00:00:00.000Z',
+    hardwareProfile: {
+      id: 'mid',
+      name: 'Mid PC',
+      deviceType: 'mid-range-pc',
+      systemRamMB: 16384,
+      allocatedRamMB: 4096,
+      priority: 'balanced',
+    },
+    mods: [],
+    snapshots: [],
+    tags: [],
+    archived: false,
+    favorite: false,
+    validationStatus: 'unresolved',
+  };
+
+  it('warns clearly on empty modpacks while still producing a valid index', () => {
+    const res = buildModrinthIndex(basePack, 'full');
+    expect(res.valid).toBe(true);
+    expect(res.warnings.some((w) => w.includes('0 enabled mods'))).toBe(true);
+  });
+
+  it('includes README-FIRST.md in Manual Install and Server Package ZIPs', async () => {
+    const manual = await exportManualInstallZipBlob(basePack);
+    expect(manual.exportKind).toBe('documentation-only');
+    const manualZip = await JSZip.loadAsync(manual.uint8);
+    expect(Object.keys(manualZip.files)).toContain('README-FIRST.md');
+    expect(Object.keys(manualZip.files)).toContain('INSTALL_GUIDE.md');
+
+    const withMod: Modpack = { ...basePack, mods: [makeMod({ serverSide: 'required' })] };
+    const server = await exportDedicatedServerPackageBlob(withMod, 'Self-Hosted');
+    const serverZip = await JSZip.loadAsync(server.uint8);
+    expect(Object.keys(serverZip.files)).toContain('README-FIRST.md');
+    expect(Object.keys(serverZip.files)).toContain('SERVER_SETUP_GUIDE.md');
+    expect(Object.keys(serverZip.files)).toContain('mod-checklist.md');
   });
 });

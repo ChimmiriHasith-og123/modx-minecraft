@@ -2,11 +2,17 @@
 
 All notable changes to MODX are documented in this file.
 
-## [0.1.0-beta] — 2026-12-24
+## [0.1.0-beta] — 2026-12-25 (Stabilization Pass)
 
 **Created by Hasith Chimmiri (CreativeOG123)**
 
-### Added
+### Fixed & Stabilized
+- **MODX Connect MSI Packaging Version Fix**: Changed MODX Connect version from `0.1.0-alpha.1` to `0.1.0` across `apps/modx-connect/package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, and `src-tauri/src/installer.rs` User-Agent (matching `Cargo.toml`) to satisfy Windows MSI numeric-only prerelease rules while keeping both `nsis` and `msi` targets.
+- **Search & Discovery Performance**: Added server- and client-side stale-while-revalidate caching with `X-Cache` / `Server-Timing` headers, tighter 6.5s search timeouts, in-flight request deduplication, progressive concurrent Modrinth + CurseForge rendering, non-flashing pagination, `sessionStorage` filter/scroll restoration, idle next-page prefetching, and `decoding="async"` thumbnails.
+- **Launcher Capability Registry & Manual Install Wizard**: Added `SKlauncher` (Windows), `PojavLauncher` (Android), and `MJ Launcher` (Android) with honest capability statuses, added the `open-instance` deep-link action, added an interactive Windows/Android **Manual Installation Wizard** inside **Play & Export** and **My Modpacks**, and added Android RAM/renderer/scoped-storage notes in **MODX Boost**.
+- **Export Transparency**: Added empty-modpack warnings (still permitting intentional vanilla/loader-only exports), honest export classification labels, and manifest-derived `README-FIRST.md` guides inside Manual Install ZIP and Server Package ZIP exports.
+
+### Added (2026-12-24)
 - **Universal Project Workspace & Quick Create (`+`) Menu**: Header `+` menu for Custom modpack (minimal Name/MC/Loader form), AI-generated modpack, Import existing modpack, and Multiplayer server project; new Studio tabs for **Worlds & Assets** (safe local ZIP inspection for worlds, data packs, resource packs, and shaders with priority reorder) and **Hosting**, plus Simple/Advanced view toggle.
 - **Unified Play & Export Flow (`PlayExportModal`)**: Clean **Play Solo** vs **Play With Friends** first choice with `.mrpack`, `.modx.json` (MODX Connect handoff), CurseForge-compatible ZIP, manual install ZIP, matching client + dedicated server exports, uncertain-env flagging, and tailored post-export setup guides.
 - **Hosting Hub (Verified Official Docs)**: Capability matrix and manual server profile editor for **FalixNodes**, **Aternos**, **exaroton**, **Minehut**, **Pterodactyl Panel (Generic)**, and **Self-Hosted**, with explicit **MCSRVR** non-identification note, honest resource estimates, and hosting-aware AI Builder planning (`serverProfile` in `/api/ai/plan-pack`).

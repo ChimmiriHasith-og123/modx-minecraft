@@ -212,7 +212,7 @@ pub async fn install_manifest_safely(
         .map_err(|e| format!("Failed to create staging folder: {e}"))?;
 
     let client = reqwest::Client::builder()
-        .user_agent("MODX-Connect/0.1.0-alpha (open-source)")
+        .user_agent("MODX-Connect/0.1.0 (open-source)")
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 

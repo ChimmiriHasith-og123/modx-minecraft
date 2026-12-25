@@ -102,10 +102,11 @@ export const DownloadsPage: React.FC = () => {
           </p>
         </div>
         <div className="overflow-x-auto rounded-md border border-[var(--border-subtle)]">
-          <table className="w-full text-left text-xs min-w-[680px]">
+          <table className="w-full text-left text-xs min-w-[760px]">
             <thead className="bg-[var(--bg)] text-[var(--text-muted)] border-b border-[var(--border-subtle)]">
               <tr>
                 <th className="py-2.5 px-3 font-medium">Launcher</th>
+                <th className="py-2.5 px-3 font-medium">Platform</th>
                 <th className="py-2.5 px-3 font-medium">Support</th>
                 <th className="py-2.5 px-3 font-medium text-center">.mrpack</th>
                 <th className="py-2.5 px-3 font-medium text-center">Isolated</th>
@@ -128,7 +129,10 @@ export const DownloadsPage: React.FC = () => {
                       <ExternalLink className="w-3 h-3 text-[var(--text-muted)]" />
                     </a>
                   </td>
-                  <td className="py-2.5 px-3 capitalize">
+                  <td className="py-2.5 px-3 capitalize text-[var(--text-secondary)] whitespace-nowrap">
+                    {cap.platform}
+                  </td>
+                  <td className="py-2.5 px-3 capitalize whitespace-nowrap">
                     <span
                       className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${
                         cap.supportLevel === 'primary'
@@ -146,7 +150,7 @@ export const DownloadsPage: React.FC = () => {
                       {ok ? (
                         <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)] inline-block" aria-label="Supported" />
                       ) : (
-                        <Minus className="w-3.5 h-3.5 text-[var(--text-muted)] inline-block" aria-label="Guided / Not documented" />
+                        <Minus className="w-3.5 h-3.5 text-[var(--text-muted)] inline-block" aria-label="Guided / Manual only" />
                       )}
                     </td>
                   ))}
@@ -158,7 +162,7 @@ export const DownloadsPage: React.FC = () => {
         </div>
         <p className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
           <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-          Browsers cannot directly access launcher folders or launch Java. MODX Connect bridges only documented Windows paths after explicit user approval.
+          Browsers cannot directly access launcher folders or launch Java. MODX Connect bridges only documented Windows paths after explicit user approval. Android launchers receive manual scoped-storage guides only (no Android APK is claimed).
         </p>
       </section>
     </div>

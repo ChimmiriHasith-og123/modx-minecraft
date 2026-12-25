@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search,
   SlidersHorizontal,
@@ -12,14 +12,45 @@ import {
   Scale,
   AlertTriangle,
   Ghost,
+  Loader2,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.tsx';
-import { searchUnified, type UnifiedSearchResponse } from '../lib/modrinthClient.ts';
+import {
+  prefetchUnifiedPage,
+  searchUnifiedProgressive,
+  type UnifiedSearchResponse,
+} from '../lib/modrinthClient.ts';
 import type { ModProjectSummary, ProjectType } from '../../packages/core/schemas.ts';
 import { EXPLORE_CATEGORIES } from '../lib/format.ts';
 import { ModCard } from '../components/ModCard.tsx';
 import { VersionSelect } from '../components/VersionSelect.tsx';
 import { Button, EmptyState, ErrorBanner, SkeletonCard } from '../components/UI.tsx';
+
+const EXPLORE_STATE_KEY = 'modx.explore.state.v1';
+
+interface SavedExploreState {
+  provider: 'all' | 'modrinth' | 'curseforge';
+  projectType: ProjectType | 'all';
+  loader: string;
+  mcVersion: string;
+  category: string;
+  sortBy: 'relevance' | 'downloads' | 'follows' | 'newest' | 'updated';
+  clientSide: string;
+  serverSide: string;
+  page: number;
+  matchSelectedPack: boolean;
+  scrollY: number;
+}
+
+function loadExploreState(): Partial<SavedExploreState> {
+  try {
+    const raw = sessionStorage.getItem(EXPLORE_STATE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Partial<SavedExploreState>;
+  } catch {
+    return {};
+  }
+}
 
 export const ExplorePage: React.FC = () => {
   const {
@@ -37,39 +68,101 @@ export const ExplorePage: React.FC = () => {
     setRoute,
   } = useWorkspace();
 
+  const initialRef = useRef<Partial<SavedExploreState> | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = loadExploreState();
+  }
+  const init = initialRef.current;
+
   const [query, setQuery] = useState(globalSearch);
   const [debouncedQuery, setDebouncedQuery] = useState(globalSearch);
-  const [provider, setProvider] = useState<'all' | 'modrinth' | 'curseforge'>('all');
-  const [projectType, setProjectType] = useState<ProjectType | 'all'>('mod');
-  const [loader, setLoader] = useState<string>('all');
-  const [mcVersion, setMcVersion] = useState<string>('all');
-  const [category, setCategory] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'relevance' | 'downloads' | 'follows' | 'newest' | 'updated'>('downloads');
-  const [clientSide, setClientSide] = useState<string>('all');
-  const [serverSide, setServerSide] = useState<string>('all');
-  const [page, setPage] = useState(0);
-  const [matchSelectedPack, setMatchSelectedPack] = useState(false);
+  const [provider, setProvider] = useState<'all' | 'modrinth' | 'curseforge'>(init.provider ?? 'all');
+  const [projectType, setProjectType] = useState<ProjectType | 'all'>(init.projectType ?? 'mod');
+  const [loader, setLoader] = useState<string>(init.loader ?? 'all');
+  const [mcVersion, setMcVersion] = useState<string>(init.mcVersion ?? 'all');
+  const [category, setCategory] = useState<string>(init.category ?? 'all');
+  const [sortBy, setSortBy] = useState<'relevance' | 'downloads' | 'follows' | 'newest' | 'updated'>(
+    init.sortBy ?? 'downloads'
+  );
+  const [clientSide, setClientSide] = useState<string>(init.clientSide ?? 'all');
+  const [serverSide, setServerSide] = useState<string>(init.serverSide ?? 'all');
+  const [page, setPage] = useState(init.page ?? 0);
+  const [matchSelectedPack, setMatchSelectedPack] = useState(init.matchSelectedPack ?? false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [results, setResults] = useState<ModProjectSummary[]>([]);
   const [totalHits, setTotalHits] = useState(0);
   const [providerMeta, setProviderMeta] = useState<UnifiedSearchResponse['providers']>();
   const [providerErrors, setProviderErrors] = useState<Record<string, string>>({});
+  const [pendingProviders, setPendingProviders] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const pageSize = 24;
+  const didMountQueryRef = useRef(false);
+  const scrollRestoredRef = useRef(false);
+
+  // Persist filters across route changes inside the current tab
+  useEffect(() => {
+    try {
+      const payload: SavedExploreState = {
+        provider,
+        projectType,
+        loader,
+        mcVersion,
+        category,
+        sortBy,
+        clientSide,
+        serverSide,
+        page,
+        matchSelectedPack,
+        scrollY: window.scrollY || 0,
+      };
+      sessionStorage.setItem(EXPLORE_STATE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore storage limits
+    }
+  }, [provider, projectType, loader, mcVersion, category, sortBy, clientSide, serverSide, page, matchSelectedPack]);
+
+  // Save scroll position smoothly on scroll
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        try {
+          const prev = loadExploreState();
+          sessionStorage.setItem(
+            EXPLORE_STATE_KEY,
+            JSON.stringify({ ...prev, scrollY: window.scrollY || 0 })
+          );
+        } catch {
+          // ignore
+        }
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     setQuery(globalSearch);
   }, [globalSearch]);
 
   useEffect(() => {
+    if (!didMountQueryRef.current) {
+      didMountQueryRef.current = true;
+      return;
+    }
     const timer = window.setTimeout(() => {
       setDebouncedQuery(query);
       setGlobalSearch(query);
       setPage(0);
       if (query.trim().length >= 2) addRecentSearch(query.trim());
-    }, 300);
+    }, 250);
     return () => window.clearTimeout(timer);
   }, [query]);
 
@@ -82,31 +175,81 @@ export const ExplorePage: React.FC = () => {
       setLoading(true);
       setError(null);
       setProviderErrors({});
-      searchUnified({
-        query: debouncedQuery,
-        limit: pageSize,
-        offset: page * pageSize,
-        index: sortBy,
-        provider,
-        projectType,
-        loader: effectiveLoader,
-        mcVersion: effectiveMcVersion,
-        category,
-        clientSide,
-        serverSide,
-        signal,
-      })
+      setPendingProviders(provider === 'all' ? ['modrinth', 'curseforge'] : [provider]);
+      searchUnifiedProgressive(
+        {
+          query: debouncedQuery,
+          limit: pageSize,
+          offset: page * pageSize,
+          index: sortBy,
+          provider,
+          projectType,
+          loader: effectiveLoader,
+          mcVersion: effectiveMcVersion,
+          category,
+          clientSide,
+          serverSide,
+          signal,
+        },
+        (partial, remaining) => {
+          setResults(partial.hits);
+          setTotalHits(partial.total_hits);
+          setProviderMeta(partial.providers);
+          setProviderErrors(partial.errors ?? {});
+          setPendingProviders(remaining);
+          setLoading(false);
+        }
+      )
         .then((res) => {
           setResults(res.hits);
           setTotalHits(res.total_hits);
           setProviderMeta(res.providers);
           setProviderErrors(res.errors ?? {});
+          setPendingProviders([]);
+
+          // Restore scroll position once after returning from another page
+          if (!scrollRestoredRef.current && init.scrollY && init.scrollY > 0) {
+            scrollRestoredRef.current = true;
+            window.requestAnimationFrame(() => {
+              window.scrollTo({ top: init.scrollY!, behavior: 'auto' });
+            });
+          }
+
+          // Idle prefetch of the next page for instant pagination
+          const totalPages = Math.max(1, Math.ceil(res.total_hits / pageSize));
+          if (page + 1 < totalPages) {
+            const doPrefetch = () =>
+              prefetchUnifiedPage({
+                query: debouncedQuery,
+                limit: pageSize,
+                offset: (page + 1) * pageSize,
+                index: sortBy,
+                provider,
+                projectType,
+                loader: effectiveLoader,
+                mcVersion: effectiveMcVersion,
+                category,
+                clientSide,
+                serverSide,
+              });
+            const win = window as Window & {
+              requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+            };
+            if (typeof win.requestIdleCallback === 'function') {
+              win.requestIdleCallback(doPrefetch, { timeout: 1200 });
+            } else {
+              window.setTimeout(doPrefetch, 400);
+            }
+          }
         })
         .catch((err) => {
           if (err instanceof Error && err.name === 'AbortError') return;
           setError(err instanceof Error ? err.message : 'Unable to search catalog.');
+          setPendingProviders([]);
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          setLoading(false);
+        });
     },
     [debouncedQuery, page, sortBy, provider, projectType, effectiveLoader, effectiveMcVersion, category, clientSide, serverSide]
   );
@@ -517,6 +660,17 @@ export const ExplorePage: React.FC = () => {
         <div className="flex-1 min-w-0">
           {error && <ErrorBanner message={error} onRetry={() => fetchResults()} className="mb-4" />}
 
+          {pendingProviders.length > 0 && results.length > 0 && (
+            <div className="mb-3 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)]" />
+              <span>
+                {loading
+                  ? 'Updating results…'
+                  : `Showing available matches · syncing ${pendingProviders.join(', ')}…`}
+              </span>
+            </div>
+          )}
+
           {!loading && !error && results.length === 0 ? (
             <EmptyState
               icon={<Search className="w-5 h-5" />}
@@ -530,15 +684,15 @@ export const ExplorePage: React.FC = () => {
             />
           ) : (
             <div
-              className={
+              className={`${
                 preferences.catalogView === 'list'
                   ? 'space-y-2.5'
                   : preferences.catalogView === 'compact'
                   ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3'
                   : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4'
-              }
+              } transition-opacity duration-150 ${loading && results.length > 0 ? 'opacity-65' : 'opacity-100'}`}
             >
-              {loading
+              {loading && results.length === 0
                 ? Array.from({ length: 9 }).map((_, i) => <SkeletonCard key={i} />)
                 : results.map((proj) => (
                     <ModCard key={proj.id} project={proj} viewMode={preferences.catalogView} />

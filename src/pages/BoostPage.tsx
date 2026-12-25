@@ -245,6 +245,38 @@ export const BoostPage: React.FC = () => {
         </div>
       </section>
 
+      {/* Android / Mobile Considerations (PojavLauncher & MJ Launcher) */}
+      <section className="p-5 rounded-lg border border-[var(--border)] bg-[var(--surface)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-[var(--text)]">
+            Android considerations (PojavLauncher & MJ Launcher)
+          </h2>
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] text-[var(--text-muted)]">
+            Manual guidance · No Android APK claimed
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[var(--text-secondary)]">
+          <div className="p-3 rounded-md bg-[var(--bg)] border border-[var(--border-subtle)] space-y-1">
+            <div className="font-semibold text-[var(--text)]">RAM budget</div>
+            <p className="leading-relaxed">
+              Leave at least 2–3 GB free for Android OS. On 6 GB devices, start near 2048 MB heap; avoid heavy desktop-sized modpacks.
+            </p>
+          </div>
+          <div className="p-3 rounded-md bg-[var(--bg)] border border-[var(--border-subtle)] space-y-1">
+            <div className="font-semibold text-[var(--text)]">Renderer & shaders</div>
+            <p className="leading-relaxed">
+              Mobile GPU drivers differ from desktop OpenGL. Test without shaders first, use Fast graphics, and lower render distance (6–8 chunks).
+            </p>
+          </div>
+          <div className="p-3 rounded-md bg-[var(--bg)] border border-[var(--border-subtle)] space-y-1">
+            <div className="font-semibold text-[var(--text)]">Scoped storage & Java</div>
+            <p className="leading-relaxed">
+              Use your launcher’s built-in file picker rather than assuming a universal Android/data path. Match Java runtime to your Minecraft version.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Compatible Optimization Mods from Live Modrinth */}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[var(--text)]">

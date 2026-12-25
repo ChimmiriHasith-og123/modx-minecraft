@@ -22,6 +22,7 @@ const ALLOWED_DEEP_LINK_ACTIONS: &[&str] = &[
     "install",
     "update",
     "repair",
+    "open-instance",
 ];
 
 const ALLOWED_LOADERS: &[&str] = &["fabric", "forge", "neoforge", "quilt"];

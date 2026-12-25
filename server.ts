@@ -35,51 +35,56 @@ const MODRINTH_BASE = 'https://api.modrinth.com/v2';
 const CURSEFORGE_BASE = 'https://api.curseforge.com/v1';
 const USER_AGENT = 'modx-minecraft/1.0.0 (open-source platform)';
 
-// In-memory TTL cache + in-flight request deduplication for Modrinth requests
+// In-memory stale-while-revalidate TTL cache + in-flight request deduplication
 interface CacheEntry {
   expiresAt: number;
+  staleUntil: number;
   data: unknown;
   status: number;
   rateLimitRemaining?: string | null;
   rateLimitLimit?: string | null;
+  cacheState?: 'HIT' | 'STALE' | 'MISS';
+  upstreamMs?: number;
 }
 
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<CacheEntry>>();
 
 function pruneCache() {
-  if (cache.size < 400) return;
+  if (cache.size < 500) return;
   const now = Date.now();
   for (const [k, v] of cache) {
-    if (v.expiresAt < now) cache.delete(k);
+    if (v.staleUntil < now) cache.delete(k);
   }
-  if (cache.size >= 400) {
-    const oldest = Array.from(cache.keys()).slice(0, 100);
+  if (cache.size >= 500) {
+    const oldest = Array.from(cache.keys()).slice(0, 120);
     for (const k of oldest) cache.delete(k);
   }
 }
 
-async function fetchModrinth(
-  endpointPath: string,
-  ttlMs = 120_000
-): Promise<CacheEntry> {
-  // Strictly allow only paths under Modrinth API v2
-  const normalized = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`;
-  if (normalized.includes('..') || normalized.includes('://')) {
-    throw new Error('Invalid provider endpoint path.');
+function sendCacheHeaders(res: Response, entry: CacheEntry) {
+  const state = entry.cacheState ?? 'MISS';
+  res.setHeader('X-Cache', state);
+  const parts = [`modx-cache;desc="${state}"`];
+  if (typeof entry.upstreamMs === 'number') {
+    parts.push(`upstream;dur=${entry.upstreamMs}`);
   }
-  const url = `${MODRINTH_BASE}${normalized}`;
-  const now = Date.now();
-  const cached = cache.get(url);
-  if (cached && cached.expiresAt > now) {
-    return cached;
-  }
-  const existingFlight = inflight.get(url);
-  if (existingFlight) return existingFlight;
+  res.setHeader('Server-Timing', parts.join(', '));
+}
 
+function startModrinthFetch(
+  url: string,
+  ttlMs: number,
+  staleWindowMs: number,
+  timeoutMs: number
+): Promise<CacheEntry> {
+  const existing = inflight.get(url);
+  if (existing) return existing;
+
+  const start = Date.now();
   const task = (async (): Promise<CacheEntry> => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12_000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(url, {
         headers: {
@@ -91,11 +96,14 @@ async function fetchModrinth(
 
       const rateLimitRemaining = response.headers.get('x-ratelimit-remaining');
       const rateLimitLimit = response.headers.get('x-ratelimit-limit');
+      const now = Date.now();
+      const upstreamMs = now - start;
 
       if (!response.ok) {
         const text = await response.text().catch(() => '');
         return {
           expiresAt: now + (response.status === 404 ? 60_000 : 5_000),
+          staleUntil: now + (response.status === 404 ? 60_000 : 5_000),
           data: {
             error:
               response.status === 429
@@ -108,16 +116,21 @@ async function fetchModrinth(
           status: response.status,
           rateLimitRemaining,
           rateLimitLimit,
+          cacheState: 'MISS',
+          upstreamMs,
         };
       }
 
       const data = await response.json();
       const entry: CacheEntry = {
         expiresAt: now + ttlMs,
+        staleUntil: now + ttlMs + staleWindowMs,
         data,
         status: 200,
         rateLimitRemaining,
         rateLimitLimit,
+        cacheState: 'MISS',
+        upstreamMs,
       };
       cache.set(url, entry);
       pruneCache();
@@ -130,6 +143,32 @@ async function fetchModrinth(
 
   inflight.set(url, task);
   return task;
+}
+
+async function fetchModrinth(
+  endpointPath: string,
+  ttlMs = 120_000,
+  opts?: { staleWindowMs?: number; timeoutMs?: number }
+): Promise<CacheEntry> {
+  // Strictly allow only paths under Modrinth API v2
+  const normalized = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`;
+  if (normalized.includes('..') || normalized.includes('://')) {
+    throw new Error('Invalid provider endpoint path.');
+  }
+  const url = `${MODRINTH_BASE}${normalized}`;
+  const staleWindowMs = opts?.staleWindowMs ?? Math.min(ttlMs * 3, 600_000);
+  const timeoutMs = opts?.timeoutMs ?? 8_000;
+  const now = Date.now();
+  const cached = cache.get(url);
+  if (cached && cached.expiresAt > now) {
+    return { ...cached, cacheState: 'HIT', upstreamMs: 0 };
+  }
+  if (cached && cached.status === 200 && cached.staleUntil > now) {
+    // Serve stale immediately while refreshing in the background
+    startModrinthFetch(url, ttlMs, staleWindowMs, timeoutMs).catch(() => {});
+    return { ...cached, cacheState: 'STALE', upstreamMs: 0 };
+  }
+  return startModrinthFetch(url, ttlMs, staleWindowMs, timeoutMs);
 }
 
 // Simple per-IP rate limiter for AI endpoints
@@ -166,36 +205,20 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
-// Official CurseForge v1 proxy helper (strictly server-side x-api-key)
-async function fetchCurseForge(
-  endpointPath: string,
-  ttlMs = 120_000
+function startCurseForgeFetch(
+  url: string,
+  apiKey: string,
+  ttlMs: number,
+  staleWindowMs: number,
+  timeoutMs: number
 ): Promise<CacheEntry> {
-  const apiKey = process.env.CURSEFORGE_API_KEY?.trim();
-  if (!apiKey) {
-    return {
-      expiresAt: Date.now() + 10_000,
-      status: 503,
-      data: {
-        configured: false,
-        error: 'CurseForge integration is disabled because CURSEFORGE_API_KEY is not configured on the server.',
-      },
-    };
-  }
-  const normalized = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`;
-  if (normalized.includes('..') || normalized.includes('://')) {
-    throw new Error('Invalid CurseForge endpoint path.');
-  }
-  const url = `${CURSEFORGE_BASE}${normalized}`;
-  const now = Date.now();
-  const cached = cache.get(url);
-  if (cached && cached.expiresAt > now) return cached;
-  const existingFlight = inflight.get(url);
-  if (existingFlight) return existingFlight;
+  const existing = inflight.get(url);
+  if (existing) return existing;
 
+  const start = Date.now();
   const task = (async (): Promise<CacheEntry> => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12_000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(url, {
         headers: {
@@ -206,10 +229,15 @@ async function fetchCurseForge(
         signal: controller.signal,
       });
 
+      const now = Date.now();
+      const upstreamMs = now - start;
       if (!response.ok) {
         return {
           expiresAt: now + (response.status === 404 ? 60_000 : 5_000),
+          staleUntil: now + (response.status === 404 ? 60_000 : 5_000),
           status: response.status,
+          cacheState: 'MISS',
+          upstreamMs,
           data: {
             configured: true,
             error:
@@ -224,7 +252,14 @@ async function fetchCurseForge(
         };
       }
       const data = await response.json();
-      const entry: CacheEntry = { expiresAt: now + ttlMs, status: 200, data };
+      const entry: CacheEntry = {
+        expiresAt: now + ttlMs,
+        staleUntil: now + ttlMs + staleWindowMs,
+        status: 200,
+        data,
+        cacheState: 'MISS',
+        upstreamMs,
+      };
       cache.set(url, entry);
       pruneCache();
       return entry;
@@ -236,6 +271,44 @@ async function fetchCurseForge(
 
   inflight.set(url, task);
   return task;
+}
+
+// Official CurseForge v1 proxy helper (strictly server-side x-api-key)
+async function fetchCurseForge(
+  endpointPath: string,
+  ttlMs = 120_000,
+  opts?: { staleWindowMs?: number; timeoutMs?: number }
+): Promise<CacheEntry> {
+  const apiKey = process.env.CURSEFORGE_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      expiresAt: Date.now() + 10_000,
+      staleUntil: Date.now() + 10_000,
+      status: 503,
+      cacheState: 'MISS',
+      data: {
+        configured: false,
+        error: 'CurseForge integration is disabled because CURSEFORGE_API_KEY is not configured on the server.',
+      },
+    };
+  }
+  const normalized = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`;
+  if (normalized.includes('..') || normalized.includes('://')) {
+    throw new Error('Invalid CurseForge endpoint path.');
+  }
+  const url = `${CURSEFORGE_BASE}${normalized}`;
+  const staleWindowMs = opts?.staleWindowMs ?? Math.min(ttlMs * 3, 600_000);
+  const timeoutMs = opts?.timeoutMs ?? 8_000;
+  const now = Date.now();
+  const cached = cache.get(url);
+  if (cached && cached.expiresAt > now) {
+    return { ...cached, cacheState: 'HIT', upstreamMs: 0 };
+  }
+  if (cached && cached.status === 200 && cached.staleUntil > now) {
+    startCurseForgeFetch(url, apiKey, ttlMs, staleWindowMs, timeoutMs).catch(() => {});
+    return { ...cached, cacheState: 'STALE', upstreamMs: 0 };
+  }
+  return startCurseForgeFetch(url, apiKey, ttlMs, staleWindowMs, timeoutMs);
 }
 
 // Health check
@@ -398,8 +471,12 @@ app.get('/api/modrinth/search', async (req: Request, res: Response) => {
     }
   }
   try {
-    const entry = await fetchModrinth(`/search?${params.toString()}`, 90_000);
+    const entry = await fetchModrinth(`/search?${params.toString()}`, 90_000, {
+      staleWindowMs: 300_000,
+      timeoutMs: 6_500,
+    });
     sendRateHeaders(res, entry);
+    sendCacheHeaders(res, entry);
     res.status(entry.status).json(entry.data);
   } catch (err) {
     res.status(502).json({
@@ -561,7 +638,7 @@ async function fetchJsonCached(url: string, ttlMs = 1_800_000): Promise<unknown 
     });
     if (!resp.ok) return null;
     const data = await resp.json();
-    cache.set(url, { expiresAt: now + ttlMs, status: 200, data });
+    cache.set(url, { expiresAt: now + ttlMs, staleUntil: now + ttlMs + 600_000, status: 200, data });
     pruneCache();
     return data;
   } catch {
@@ -726,7 +803,11 @@ app.get('/api/curseforge/search', async (req: Request, res: Response) => {
   params.set('sortOrder', sortOrder);
 
   try {
-    const entry = await fetchCurseForge(`/mods/search?${params.toString()}`, 90_000);
+    const entry = await fetchCurseForge(`/mods/search?${params.toString()}`, 90_000, {
+      staleWindowMs: 300_000,
+      timeoutMs: 6_500,
+    });
+    sendCacheHeaders(res, entry);
     if (entry.status !== 200) {
       res.status(entry.status).json(entry.data);
       return;
@@ -843,6 +924,8 @@ app.get('/api/unified/search', async (req: Request, res: Response) => {
   const cfConfigured = Boolean(process.env.CURSEFORGE_API_KEY?.trim());
   const errors: Record<string, string> = {};
 
+  const cacheStates: { mr?: 'HIT' | 'STALE' | 'MISS'; cf?: 'HIT' | 'STALE' | 'MISS' } = {};
+
   const mrPromise =
     provider === 'curseforge'
       ? Promise.resolve<{ hits: Record<string, unknown>[]; total_hits: number } | null>(null)
@@ -853,7 +936,11 @@ app.get('/api/unified/search', async (req: Request, res: Response) => {
           params.set('offset', String(offset));
           params.set('index', index);
           if (facets) params.set('facets', facets);
-          const entry = await fetchModrinth(`/search?${params.toString()}`, 90_000);
+          const entry = await fetchModrinth(`/search?${params.toString()}`, 90_000, {
+            staleWindowMs: 300_000,
+            timeoutMs: 6_500,
+          });
+          cacheStates.mr = entry.cacheState ?? 'MISS';
           if (entry.status !== 200) {
             errors.modrinth = (entry.data as { error?: string })?.error ?? `Modrinth HTTP ${entry.status}`;
             return null;
@@ -883,7 +970,11 @@ app.get('/api/unified/search', async (req: Request, res: Response) => {
           params.set('sortField', String(sortField));
           params.set('sortOrder', sortOrder);
 
-          const entry = await fetchCurseForge(`/mods/search?${params.toString()}`, 90_000);
+          const entry = await fetchCurseForge(`/mods/search?${params.toString()}`, 90_000, {
+            staleWindowMs: 300_000,
+            timeoutMs: 6_500,
+          });
+          cacheStates.cf = entry.cacheState ?? 'MISS';
           if (entry.status !== 200) {
             errors.curseforge = (entry.data as { error?: string })?.error ?? `CurseForge HTTP ${entry.status}`;
             return null;
@@ -902,6 +993,16 @@ app.get('/api/unified/search', async (req: Request, res: Response) => {
   if (provider === 'curseforge' && !cfConfigured) {
     errors.curseforge = 'CurseForge is not configured on this server (missing CURSEFORGE_API_KEY).';
   }
+  const activeStates: Array<'HIT' | 'STALE' | 'MISS'> = [];
+  if (cacheStates.mr) activeStates.push(cacheStates.mr);
+  if (cacheStates.cf) activeStates.push(cacheStates.cf);
+  const combinedCacheState =
+    activeStates.length > 0 && activeStates.every((s) => s === 'HIT')
+      ? 'HIT'
+      : activeStates.some((s) => s === 'STALE')
+      ? 'STALE'
+      : 'MISS';
+  res.setHeader('X-Cache', combinedCacheState);
 
   const normalizedMr: ModProjectSummary[] = (mrData?.hits ?? []).map((raw) => ({
     id: String(raw.project_id ?? raw.id ?? ''),
@@ -1388,7 +1489,7 @@ app.get('/api/github/stats', async (_req: Request, res: Response) => {
       forks: Number(json.forks_count ?? 0),
       openIssues: Number(json.open_issues_count ?? 0),
     };
-    cache.set(cacheKey, { expiresAt: now + 600_000, data: payload, status: 200 });
+    cache.set(cacheKey, { expiresAt: now + 600_000, staleUntil: now + 1_200_000, data: payload, status: 200 });
     pruneCache();
     res.json(payload);
   } catch {

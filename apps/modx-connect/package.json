@@ -1,7 +1,7 @@
 {
   "name": "modx-connect",
   "private": true,
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0",
   "description": "MODX Connect — lightweight Tauri 2 desktop companion bridging MODX manifests with Prism Launcher.",
   "type": "module",
   "scripts": {

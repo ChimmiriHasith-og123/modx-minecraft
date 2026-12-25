@@ -1,0 +1,820 @@
+# MODX — FINAL V1 PRODUCT COMPLETION, LAUNCHER INTEGRATION AND RELEASE STABILIZATION
+
+## 1. Primary objective
+
+Complete MODX as a genuinely functional, beginner-friendly, AI-powered Minecraft modding ecosystem for Windows and Android users.
+
+MODX must eliminate unnecessary complexity from discovering, creating, installing, updating, repairing, sharing and playing Minecraft modpacks.
+
+Users should not need technical knowledge of mod directories, Java versions, dependencies, mod loaders or server configurations.
+
+The application must support both automated installation and clearly guided manual installation.
+
+This is the final V1 completion pass, not another prototype or visual demonstration.
+
+Audit the entire existing codebase before making changes. Preserve all working functionality, branding, project data and existing integrations.
+
+Never implement fake functionality, fabricated progress, placeholder search results or unsupported launcher capabilities presented as working.
+
+## 2. Optimize mod discovery immediately
+
+The current mod discovery experience is too slow.
+
+Normal searches must never depend on an LLM.
+
+Implement:
+
+- Direct provider-backed searches using Modrinth and authorized CurseForge APIs.
+- Concurrent provider requests.
+- Progressive results from whichever provider responds first.
+- Search input debouncing of approximately 250–300ms.
+- Cancellation of obsolete requests.
+- Request deduplication.
+- Backend caching.
+- Stale-while-revalidate behavior.
+- Efficient pagination.
+- Lazy-loaded thumbnails.
+- Lightweight initial search metadata.
+- On-demand detailed metadata.
+- List virtualization where beneficial.
+- Preservation of search filters and scroll position.
+- Responsive mobile rendering.
+- Provider timeout and rate-limit handling.
+
+Do not fetch full release histories for every search result before rendering the page.
+
+Use provider-supported filters instead of unnecessarily downloading entire catalogs.
+
+Maintain accurate filtering by Minecraft version, mod loader, category, provider and environment.
+
+Retrieve Minecraft versions dynamically from authoritative sources rather than using a hardcoded version ceiling.
+
+Performance targets, subject to provider latency:
+
+- Cached search: under 200ms.
+- First uncached results: under 1 second where practical.
+- Immediate interaction feedback.
+- Smooth scrolling on lower-end mobile devices.
+
+Measure actual performance before and after optimization.
+
+## 3. Complete launcher compatibility architecture
+
+Create a centralized Launcher Capability Registry shared by the website and native companions.
+
+Prioritize:
+
+1. SKlauncher — Windows.
+2. Prism Launcher — Windows.
+3. PojavLauncher — Android.
+4. MJ Launcher — Android.
+5. Official Minecraft Launcher — Windows.
+6. Additional launchers through documented adapters.
+
+Research actual documented capabilities, supported instance formats, import methods, platform restrictions and launch interfaces.
+
+Do not invent command-line arguments, APIs, installation paths or integration capabilities.
+
+Each launcher adapter must explicitly declare:
+
+- Platform.
+- Detection capability.
+- Supported Minecraft versions.
+- Supported mod loaders.
+- Instance creation capability.
+- Modpack import capability.
+- Automated installation capability.
+- Automated launching capability.
+- Multiplayer configuration capability.
+- Update and repair capability.
+- Manual installation fallback.
+- Verification status.
+
+Distinguish supported, experimental, manual-only and unavailable capabilities.
+
+Never present launcher detection as proof that automated launching works.
+
+Minecraft authentication must remain with the supported launcher. Do not collect account passwords or bypass authentication and ownership requirements.
+
+## 4. SKlauncher integration
+
+SKlauncher is the creator's primary launcher and a major personal testing target.
+
+Implement the best supported integration based on its actual documented behavior.
+
+MODX Connect should:
+
+- Detect SKlauncher where possible.
+- Allow the user to locate the launcher manually.
+- Detect or request approval for the relevant Minecraft game directory.
+- Identify existing installations without modifying them.
+- Prepare an isolated modpack instance.
+- Install exact compatible mod files.
+- Install approved configurations, resource packs and other supported assets.
+- Configure a compatible mod-loader profile where documented and supported.
+- Validate Java requirements.
+- Open or launch the correct installation where supported.
+
+If direct launching or profile creation is unsupported, provide a precise guided setup inside MODX Connect.
+
+Never overwrite the user's existing Minecraft installation or worlds.
+
+The user must not be forced to install Prism Launcher if their existing launcher supports the necessary manual or automated workflow.
+
+## 5. Prism Launcher integration
+
+Complete and verify the existing Prism integration.
+
+Support:
+
+- Launcher detection.
+- Instance creation.
+- Compatible modpack import.
+- Exact Minecraft and mod-loader configuration.
+- Java compatibility validation.
+- Isolated installation.
+- Existing instance detection.
+- Launching through documented interfaces.
+- Updates.
+- Repair.
+- Save-preserving uninstall.
+
+Test actual gameplay through Prism Launcher on Windows.
+
+## 6. Android launcher support
+
+Android users must receive a proper mobile-specific experience.
+
+Support PojavLauncher and MJ Launcher according to their actual documented capabilities.
+
+Do not assume that Android applications can freely access another application's private storage.
+
+Use supported Android storage access mechanisms, user-approved directories, file pickers, share intents and launcher import capabilities where available.
+
+Implement or prepare a separately buildable MODX Connect Android companion if technically supported by the repository architecture.
+
+Reuse the shared MODX manifest, validation and dependency-resolution systems.
+
+Android functionality should include:
+
+- Opening supported MODX manifests.
+- Receiving modpack installation requests from the website.
+- Launcher selection.
+- Approved directory selection.
+- Mod and dependency downloading.
+- Download integrity verification.
+- Mobile compatibility analysis.
+- Configuration installation where permitted.
+- Java compatibility guidance.
+- Renderer compatibility guidance.
+- Existing-world preservation.
+- Clear installation progress.
+- Supported launcher opening.
+
+If a launcher cannot be integrated automatically, provide an excellent guided manual installation experience.
+
+Do not claim Android APK availability or automated installation until a real Android build and device test succeed.
+
+## 7. Unified Play and Export experience
+
+Replace confusing export choices with an understandable user journey.
+
+When users click Play Solo or Play With Friends, determine:
+
+- Platform.
+- Selected launcher.
+- Modpack version.
+- Minecraft version.
+- Mod loader.
+- Installation method.
+- Multiplayer requirements.
+
+Present the best supported installation method first.
+
+Offer three clearly differentiated choices:
+
+### Automatic installation
+
+Open MODX Connect and install the modpack using a supported launcher integration.
+
+### Launcher import
+
+Export a compatible modpack format that the selected launcher can import.
+
+### Manual installation
+
+Provide a package and step-by-step installation guide customized for the selected platform and launcher.
+
+Explain what each choice does before downloading anything.
+
+Remember user preferences but allow them to change launchers and platforms.
+
+Do not claim the browser can reliably detect whether MODX Connect is installed.
+
+Always provide a working fallback.
+
+## 8. Complete MODX Connect installation pipeline
+
+Every automated installation must follow a deterministic pipeline:
+
+1. Receive and validate the installation request.
+2. Resolve the exact modpack manifest.
+3. Verify Minecraft version and mod loader.
+4. Resolve exact mod releases.
+5. Resolve required dependencies.
+6. Identify conflicts and duplicate mods.
+7. Validate client/server compatibility.
+8. Verify launcher and Java requirements.
+9. Check available storage.
+10. Display an installation preview.
+11. Request necessary approvals.
+12. Download authorized files.
+13. Verify trusted file hashes.
+14. Reuse previously verified cached downloads.
+15. Prepare a temporary staging directory.
+16. Install the compatible instance.
+17. Validate the resulting installation.
+18. Atomically finalize the installation.
+19. Register it in My Installed Games.
+20. Launch through the supported method.
+
+Support cancellation, retries, interrupted downloads and rollback.
+
+Never report success when required files are missing.
+
+Never silently replace an incompatible mod with an unrelated version.
+
+## 9. Website-to-Connect handoff
+
+Maintain the versioned modx://connect protocol.
+
+Support:
+
+- Install.
+- Play Solo.
+- Play With Friends.
+- Update.
+- Repair.
+- Open Installed Instance.
+
+Validate all actions and parameters.
+
+Avoid placing large manifests directly inside URLs.
+
+Use a validated manifest retrieval mechanism or downloadable .modx.json fallback.
+
+Support opening .modx.json files directly from the operating system.
+
+Preserve the user's requested installation through first-time onboarding.
+
+Provide clear recovery options for invalid, expired or unsupported requests.
+
+Never include secrets, hosting credentials or private filesystem paths in handoff URLs.
+
+## 10. Manual Installation Wizard — mandatory
+
+Manual exports must be understandable to complete beginners.
+
+Create a dedicated installation wizard accessible before and after every export.
+
+The wizard must ask for or infer:
+
+- Windows or Android.
+- Selected launcher.
+- Minecraft version.
+- Mod loader.
+- Client or dedicated server installation.
+- Existing or new instance.
+
+Generate instructions specifically for that combination.
+
+Every guide must explain:
+
+- What was downloaded.
+- Whether the file should be extracted.
+- Whether the file should be imported directly.
+- Which Minecraft version is required.
+- Which mod loader is required.
+- Which Java version is required.
+- How to create a separate game instance.
+- How to locate the correct game directory.
+- Where each included folder belongs.
+- How to launch the installed modpack.
+- How to verify successful installation.
+- How to troubleshoot common errors.
+- How to preserve existing worlds.
+
+Use clear numbered steps, visual folder trees, copyable paths where appropriate and progress checkboxes.
+
+Only show paths verified for the selected platform and launcher.
+
+If a directory is configurable, teach the user how to locate it through their launcher instead of assuming a fixed path.
+
+## 11. Windows manual installation guidance
+
+For a standard Minecraft installation, explain that the common default game directory is:
+
+%APPDATA%\.minecraft
+
+However, individual launchers and profiles may use different game directories.
+
+Always prioritize the selected instance's actual game directory.
+
+Explain the purpose of these folders:
+
+- mods/ — compatible mod JAR files.
+- config/ — mod configuration files.
+- resourcepacks/ — resource packs.
+- shaderpacks/ — supported shader packs.
+- saves/ — Minecraft worlds.
+- defaultconfigs/ — supported default configuration files.
+- datapacks/ — normally installed inside the relevant world directory where appropriate.
+
+Do not tell users to extract individual mod JAR files.
+
+Do not tell users to put the entire exported ZIP into the mods folder.
+
+Do not instruct users to overwrite their existing saves folder.
+
+Recommend creating an isolated instance or separate game directory.
+
+Provide launcher-specific instructions for SKlauncher, Prism Launcher and the official Minecraft Launcher.
+
+## 12. Android manual installation guidance
+
+Provide separate instructions for PojavLauncher and MJ Launcher.
+
+Explain how to locate the active Minecraft game directory using the launcher's own supported controls or Android's approved file-access mechanisms.
+
+Do not hardcode a universal Android Minecraft directory.
+
+Account for Android version differences, scoped storage and launcher-specific directory layouts.
+
+Guide users through:
+
+1. Creating or selecting a compatible Minecraft installation.
+2. Selecting the correct mod loader.
+3. Choosing the required Java runtime where supported.
+4. Extracting the manual installation package when required.
+5. Copying compatible mod JARs into the active instance's mods folder.
+6. Copying supported configurations and assets.
+7. Preserving existing worlds.
+8. Selecting compatible renderer settings.
+9. Launching and checking the result.
+
+If Android restricts access to the required directory, explain the limitation and offer the supported import or directory-selection alternative.
+
+Do not require rooting or bypassing Android security restrictions.
+
+## 13. Export format correctness
+
+Every export format must have a clearly defined purpose.
+
+### MODX manifest
+
+.modx.json
+
+Used by MODX Connect to resolve, download, verify and install an exact modpack.
+
+### Modrinth pack
+
+.mrpack
+
+Generate a valid Modrinth pack with modrinth.index.json, exact dependencies, authorized download URLs, trusted hashes and appropriate overrides.
+
+Explain that supported launchers should import this file directly rather than extract it manually.
+
+### CurseForge-compatible export
+
+Generate the appropriate manifest and overrides structure using authorized provider metadata.
+
+Respect provider restrictions and distribution permissions.
+
+### Manual installation ZIP
+
+Include actual permitted mod binaries and configurations where redistribution is authorized.
+
+For restricted downloads, include exact authorized download references and clear missing-file instructions.
+
+Clearly distinguish complete manual installation packages from manifest-only packages.
+
+### Dedicated server package
+
+Include the exact server-compatible manifest, supported configurations, permitted assets, startup instructions and authorized installation mechanisms.
+
+Clearly distinguish ready-to-install packages from documentation-only or manifest-only exports.
+
+Never label an incomplete package as ready-to-run.
+
+## 14. Every export must include documentation
+
+Include an appropriate README-FIRST.md or equivalent installation guide inside every ZIP-based manual export.
+
+Also provide an attractive standalone installation guide where practical.
+
+The guide must contain:
+
+- Modpack name.
+- Minecraft version.
+- Mod loader and version.
+- Java requirement.
+- Total mod count.
+- Platform compatibility.
+- Supported launchers.
+- Installation steps.
+- Folder placement instructions.
+- Required additional downloads.
+- Troubleshooting.
+- Update instructions.
+- World backup and preservation guidance.
+
+Generate these details from the actual exported manifest.
+
+Do not use generic instructions that contradict the selected launcher or platform.
+
+Include the same guide in the website after downloading.
+
+Allow users to reopen the guide from My Modpacks.
+
+## 15. Empty and incomplete export handling
+
+If a modpack contains zero mods, clearly state that before exporting.
+
+Allow intentional vanilla or loader-only exports.
+
+Do not treat every empty modpack as an application error.
+
+If required dependencies or files cannot be resolved:
+
+- Identify the exact missing components.
+- Explain why they are unavailable.
+- Offer supported alternatives.
+- Prevent misleading completion messages.
+
+Show whether an export is complete, requires additional downloads or contains documentation only.
+
+## 16. Play With Friends
+
+Make multiplayer understandable to beginners.
+
+Provide separate paths for:
+
+- Joining an existing server.
+- Preparing a new dedicated server.
+- Sharing a modpack with friends.
+- Using a supported hosting provider.
+- Playing through a supported local multiplayer method.
+
+Use credential-free MODX join codes containing validated public connection information and exact modpack revision details.
+
+Never include hosting passwords, API keys or private filesystem paths.
+
+For joining:
+
+- Resolve the exact compatible client pack.
+- Install or update the client.
+- Configure the server entry where supported.
+- Launch Minecraft.
+- Directly join only if the launcher supports it.
+- Otherwise guide the user to the configured server entry.
+
+Clearly explain when the user must separately create or configure a server.
+
+Do not imply MODX provides free server hosting unless a real supported service exists.
+
+## 17. Hosting provider guidance
+
+Preserve and improve the Hosting Hub.
+
+Provide provider-specific instructions only when verified.
+
+For providers without supported automation, guide users through:
+
+- Selecting the correct Minecraft version.
+- Installing the appropriate server mod loader.
+- Stopping the server before changing files.
+- Backing up existing worlds.
+- Uploading compatible server mods.
+- Uploading configurations.
+- Restarting the server.
+- Checking console logs.
+- Sharing the matching client modpack.
+
+Do not assume all hosting providers use the same file structure or control panel.
+
+Never claim successful remote server installation without actual confirmation.
+
+## 18. Installation Doctor and crash diagnosis
+
+Preserve the deterministic Installation Doctor.
+
+Diagnose:
+
+- Missing dependencies.
+- Duplicate mods.
+- Incorrect Minecraft version.
+- Incorrect mod loader.
+- Corrupted downloads.
+- Missing or incompatible Java runtime.
+- Missing launcher.
+- Incomplete installation.
+- Insufficient storage.
+- Client-only mods installed on servers.
+- Known compatibility conflicts.
+- Relevant crash-log evidence.
+
+Distinguish confirmed issues from possible causes.
+
+Provide beginner-friendly explanations and actionable repair steps.
+
+Offer reversible automated repairs where supported.
+
+Require approval before modifying installations.
+
+Preserve user worlds.
+
+Never promise to fix every possible Minecraft crash.
+
+## 19. Mobile performance recommendations
+
+Provide mobile-specific compatibility and optimization guidance.
+
+Consider:
+
+- Available device memory.
+- Minecraft version.
+- Mod loader.
+- Renderer compatibility.
+- Java runtime requirements.
+- Client-side optimization mods.
+- Server-side optimization mods.
+- Modpack complexity.
+
+Do not blindly recommend desktop optimization configurations for Android.
+
+Do not guarantee a specific FPS or RAM improvement without real measurements.
+
+Explain why each optimization recommendation is relevant.
+
+Allow users to select lightweight, balanced or high-quality modpack goals.
+
+## 20. My Modpacks and project persistence
+
+Preserve all existing project functionality.
+
+Ensure:
+
+- Meaningful projects are automatically saved.
+- Manual, imported and AI-created packs use a consistent project model.
+- Grid and list views work correctly.
+- Projects can be reopened and edited.
+- Modpack merging has a compatibility preview.
+- Export history is accessible.
+- Installation guides can be reopened.
+- Exact modpack revisions are preserved.
+- Accidental project deletion is prevented.
+- Guest storage works without mandatory login.
+
+Do not display returning-user activity panels when no activity exists.
+
+## 21. AI Builder and AI Editor
+
+Preserve and optimize existing AI functionality.
+
+The AI must:
+
+- Understand user goals.
+- Discover real available mods.
+- Respect selected Minecraft versions and loaders.
+- Use exact provider-backed project and release identifiers.
+- Resolve dependencies deterministically.
+- Explain compatibility conflicts.
+- Preview proposed changes.
+- Preserve previous revisions.
+- Support rollback.
+- Avoid hallucinated mods.
+- Avoid unnecessary API calls.
+
+AI recommendations must pass deterministic validation before installation or export.
+
+Keep AI requests separate from ordinary mod browsing.
+
+## 22. Desktop companion interface
+
+Keep MODX Connect lightweight and focused.
+
+Main sections:
+
+- Home.
+- My Installed Games.
+- Downloads.
+- Installation Doctor.
+- Settings.
+
+Display real download speed, progress, file counts and verification status.
+
+Support dark and light themes, optional sound effects and OG mascot reactions.
+
+Mascot reactions must correspond to real application states.
+
+Avoid excessive animations and unnecessary background resource usage.
+
+Provide a clear first-time onboarding experience and remember approved preferences.
+
+## 23. Website UI and mobile polish
+
+Preserve the premium MODX identity.
+
+Audit every page at desktop, tablet and mobile sizes.
+
+Fix:
+
+- Overlapping elements.
+- Horizontal overflow.
+- Broken navigation.
+- Slow rendering.
+- Inconsistent spacing.
+- Unclear buttons.
+- Excessive animations.
+- Poor loading states.
+- Unreadable descriptions.
+- Inaccessible controls.
+- Confusing installation terminology.
+
+Make Play, Install, Import, Export and Repair actions understandable.
+
+Preserve the About Creator page and existing MODX branding.
+
+Do not redesign working pages unnecessarily.
+
+## 24. Security and data protection
+
+Treat imported files, remote metadata and manifests as untrusted input.
+
+Protect against:
+
+- Path traversal.
+- Unsafe archive extraction.
+- Symbolic-link escapes.
+- Unapproved download hosts.
+- Embedded URL credentials.
+- Malformed deep links.
+- Arbitrary command execution.
+- Secret leakage.
+- Unauthorized filesystem access.
+- Unsafe overwrite operations.
+
+Use least-privilege permissions.
+
+Never execute arbitrary scripts included in downloaded modpacks.
+
+Respect provider licenses and redistribution restrictions.
+
+Preserve user worlds and personal files during updates, repairs and uninstall operations.
+
+## 25. Windows installer and GitHub Actions
+
+Fix the existing MSI packaging failure caused by the prerelease application version.
+
+Use version 0.1.0 and synchronize relevant manifests, Tauri configuration and lockfiles.
+
+Preserve NSIS and MSI installer generation.
+
+Verify:
+
+- Frontend dependency installation.
+- Lockfile consistency.
+- TypeScript compilation.
+- Production build.
+- Rust/Tauri compilation.
+- Installer generation.
+- modx:// protocol registration.
+- GitHub Actions artifact uploads.
+
+Ensure the website Downloads page links to real published installer assets.
+
+Do not provide fake download links or claim an installer is available before publication.
+
+Clearly identify unsigned installers.
+
+## 26. Android distribution
+
+If an Android companion is implemented, provide a reproducible Android build workflow and document its requirements.
+
+Do not advertise Android Connect as released until the APK has been successfully built and tested on an actual Android device.
+
+If Android automation cannot be completed in the current environment, ship verified mobile manual installation guides and clearly label automated Android integration as unavailable or experimental.
+
+Do not block a stable Windows release indefinitely for unsupported Android launcher capabilities.
+
+## 27. Mandatory real-world acceptance tests
+
+Run all tests available in the current environment.
+
+Prepare explicit external test procedures for tests requiring Windows, Android or actual Minecraft gameplay.
+
+Test:
+
+1. Fast ordinary mod searches.
+2. Historical Minecraft version filtering.
+3. Exact mod release selection.
+4. Dependency resolution.
+5. AI modpack creation.
+6. Manual modpack creation.
+7. Project persistence.
+8. Modpack merging.
+9. Valid non-empty .mrpack export.
+10. Manual ZIP export contents.
+11. Empty modpack export warning.
+12. Restricted-download handling.
+13. Launcher-specific installation guides.
+14. Website-to-Connect handoff.
+15. Fresh Connect onboarding.
+16. Windows installer generation.
+17. SKlauncher installation workflow.
+18. Prism Launcher installation and gameplay.
+19. Android manual installation workflow.
+20. Android automated installation if implemented.
+21. Multiplayer join-code validation.
+22. Dedicated server export.
+23. Interrupted download recovery.
+24. Update and rollback.
+25. Installation Doctor repair.
+26. Save-preserving uninstall.
+27. Malformed manifest rejection.
+28. Path traversal rejection.
+29. Mobile responsive layouts.
+30. Production build, TypeScript and security checks.
+
+Never mark an unavailable test as passed.
+
+## 28. Final release documentation
+
+Create or update:
+
+- README.md.
+- Installation guide.
+- Launcher compatibility matrix.
+- MODX Connect setup guide.
+- Manual export guide.
+- Android installation guide.
+- Multiplayer guide.
+- Troubleshooting guide.
+- Developer setup instructions.
+- Release checklist.
+- Known limitations.
+- Changelog.
+
+Explain clearly what MODX does, how users install it and how contributors can work on it.
+
+Preserve existing creator attribution.
+
+## 29. Final execution rules
+
+Inspect the current implementation before changing anything.
+
+Prioritize in this order:
+
+P0 — Runtime errors, security, search speed, export correctness and Windows installer.
+
+P1 — SKlauncher workflow, Prism integration, manual installation wizard, beginner guidance and multiplayer correctness.
+
+P2 — Verified Android integrations, mobile optimization and remaining polish.
+
+Do not introduce unrelated features.
+
+Do not remove working functionality merely to simplify implementation.
+
+Do not substitute mock data for real integrations.
+
+Do not fabricate performance metrics or test results.
+
+Do not claim all launchers are automatically supported.
+
+Run the complete regression suite after changes.
+
+At completion, provide a detailed release report containing:
+
+- Features implemented.
+- Existing functionality preserved.
+- Bugs fixed.
+- Actual search performance measurements.
+- Automated test results.
+- Export validation results.
+- Verified launcher capabilities.
+- Unsupported launcher capabilities.
+- Windows build status.
+- Android build status.
+- Real gameplay verification status.
+- Remaining release blockers.
+- Exact next steps for external testing.
+
+MODX V1 is complete only when the advertised release functionality is real, tested, documented and usable by beginners.
+
+The user experience should ultimately be:
+
+Discover → Build → Check Compatibility → Select Launcher → Install Automatically or Follow Guided Manual Installation → Play.
+
+Make MODX genuinely useful, fast, reliable and understandable.
+
+Do not stop at a beautiful interface. Complete the underlying functionality.

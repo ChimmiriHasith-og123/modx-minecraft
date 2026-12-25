@@ -136,6 +136,11 @@ export function buildModrinthIndex(
     });
   }
 
+  if (filtered.length === 0) {
+    warnings.push(
+      'This pack currently has 0 enabled mods for this profile. Exporting a valid loader-only/vanilla .mrpack manifest.'
+    );
+  }
   if (files.length === 0 && filtered.length > 0 && warnings.length === 0) {
     errors.push('No exportable files with authorized URLs were found.');
   }
@@ -459,32 +464,76 @@ export async function exportCurseForgeZipBlob(
  */
 export async function exportManualInstallZipBlob(
   pack: Modpack
-): Promise<{ blob: Blob; uint8: Uint8Array; fileName: string }> {
+): Promise<{
+  blob: Blob;
+  uint8: Uint8Array;
+  fileName: string;
+  exportKind: 'requires-manual-downloads' | 'documentation-only';
+}> {
   const zip = new JSZip();
   const enabled = pack.mods.filter((m) => m.enabled);
-  const lines = [
-    `# ${pack.name} — Manual Installation Package`,
+  const javaHint =
+    pack.minecraftVersion.startsWith('1.21') ||
+    pack.minecraftVersion.startsWith('1.20.5') ||
+    pack.minecraftVersion.startsWith('1.20.6')
+      ? 'Java 21 or newer'
+      : 'Java 17 or newer';
+
+  const readmeFirst = [
+    `# README FIRST — ${pack.name}`,
     '',
-    `Minecraft: **${pack.minecraftVersion}** | Loader: **${pack.loader}**`,
+    `**Export classification:** ${enabled.length > 0 ? 'Documentation + Manifest (requires manual downloads from official links)' : 'Documentation-only (0 enabled mods — loader/vanilla setup)'}`,
+    `**Minecraft:** ${pack.minecraftVersion}  `,
+    `**Loader:** ${pack.loader}${pack.loaderVersion ? ` (${pack.loaderVersion})` : ''}  `,
+    `**Recommended Java:** ${javaHint}`,
+    '',
+    '## Quick Start (Windows)',
+    '- **Prism Launcher / Modrinth App / ATLauncher**: Prefer importing the `.mrpack` export instead of manual copying.',
+    '- **SKlauncher**: Create a new Installation with a dedicated custom Game Directory (e.g. `%APPDATA%\\MODX-Instances\\<pack-name>`) to keep worlds isolated, install the matching loader, then copy downloaded `.jar` files into `mods/`.',
+    '- **Official Minecraft Launcher**: Edit your modded Installation to use a separate Game Directory before copying files into `mods/`.',
+    '',
+    '## Quick Start (Android — PojavLauncher / MJ Launcher)',
+    '- Storage locations vary by Android version due to scoped storage. Use your launcher’s built-in file picker or instance manager rather than assuming a single universal path.',
+    '- Use conservative RAM allocation and test without heavy shaders first.',
+    '',
+    '## Safety & World Preservation',
+    '- MODX **never** redistributes third-party mod JAR binaries or asks for your Minecraft account password.',
+    '- Always back up `saves/` before adding, updating, or removing mods.',
+    '- Mods marked `[Manual Download Required]` have restricted distribution flags and must be downloaded from their official project page.',
+    '',
+    '## Troubleshooting',
+    `- \`UnsupportedClassVersionError\`: switch launcher runtime to ${javaHint}.`,
+    '- Missing dependency crash: reopen the pack in MODX → My Modpacks → **Validate**.',
+    '',
+    'See `INSTALL_GUIDE.md` for the full clickable file checklist.',
+  ].join('\n');
+
+  const lines = [
+    `# ${pack.name} — Manual Installation Guide & Checklist`,
+    '',
+    `Minecraft: **${pack.minecraftVersion}** | Loader: **${pack.loader}** | Java: **${javaHint}**`,
     '',
     '## Important',
     'MODX never redistributes third-party mod binaries. Download each file from its official authorized link below and place it inside the listed folder of your isolated Minecraft instance.',
     '',
-    '## Setup Steps',
-    '1. Create a fresh instance in Prism Launcher, Modrinth App, or the official Minecraft Launcher.',
-    `2. Install **${pack.loader}** for Minecraft **${pack.minecraftVersion}**.`,
-    '3. Download each mod/pack below into the matching folder (`mods/`, `resourcepacks/`, `shaderpacks/`, or `datapacks/`).',
-    '4. Always back up existing worlds before launching.',
+    '## Folder Placement Rules',
+    '- Mods (`*.jar`) → `mods/`',
+    '- Resource packs (`*.zip`) → `resourcepacks/`',
+    '- Shader packs (`*.zip`) → `shaderpacks/`',
+    '- Datapacks (`*.zip`) → `saves/<world>/datapacks/`',
     '',
     '## File Checklist',
-    ...enabled.map((m) => {
-      const folder = getFolderForType(m.projectType);
-      const url = m.externalUrl || (isSafeHttpsDownloadUrl(m.downloadUrl) ? m.downloadUrl : '');
-      const status = m.distributionRestricted ? ' [Manual Download Required]' : '';
-      return `- [ ] **${m.title}** \`${m.versionNumber}\` → \`${folder}/${sanitizeArchiveFilename(m.fileName)}\`${status}${url ? ` — ${url}` : ''}`;
-    }),
+    ...(enabled.length === 0
+      ? ['- *(No enabled mods — this pack is currently loader/vanilla-only.)*']
+      : enabled.map((m) => {
+          const folder = getFolderForType(m.projectType);
+          const url = m.externalUrl || (isSafeHttpsDownloadUrl(m.downloadUrl) ? m.downloadUrl : '');
+          const status = m.distributionRestricted ? ' [Manual Download Required]' : '';
+          return `- [ ] **${m.title}** \`${m.versionNumber}\` → \`${folder}/${sanitizeArchiveFilename(m.fileName)}\`${status}${url ? ` — ${url}` : ''}`;
+        })),
   ];
 
+  zip.file('README-FIRST.md', readmeFirst);
   zip.file('INSTALL_GUIDE.md', lines.join('\n'));
   zip.file('modx.lock.json', JSON.stringify(generateModxLockfile(pack), null, 2));
   const connectManifest = exportModxProjectManifest(pack, 'singleplayer');
@@ -496,6 +545,7 @@ export async function exportManualInstallZipBlob(
     blob,
     uint8,
     fileName: `${slugifyPackName(pack.name)}-manual-install.zip`,
+    exportKind: enabled.length > 0 ? 'requires-manual-downloads' : 'documentation-only',
   };
 }
 
@@ -613,6 +663,19 @@ export async function exportDedicatedServerPackageBlob(
     'For modern Forge / NeoForge, use the official unix_args.txt or win_args.txt generated by the loader installer.',
   ].join('\n');
 
+  const readmeFirst = [
+    `# README FIRST — ${pack.name} Server Package`,
+    '',
+    `**Export classification:** Documentation + Manifest (${serverMods.length} server mod(s) listed — download JARs from official links; no JARs or executable scripts are bundled).`,
+    `**Target Host:** ${hostName}`,
+    `**Minecraft / Loader:** ${pack.minecraftVersion} · ${pack.loader}`,
+    `**Recommended Java:** ${javaHint}`,
+    '',
+    'Start with `SERVER_SETUP_GUIDE.md`, check off every file in `mod-checklist.md`, and review `server-env-report.json` for excluded client-only visuals and uncertain environment declarations.',
+    'Always back up `world/` before updating mods.',
+  ].join('\n');
+
+  zip.file('README-FIRST.md', readmeFirst);
   zip.file('SERVER_SETUP_GUIDE.md', guide);
   zip.file('mod-checklist.md', checklist);
   zip.file('start-instructions.txt', startInstructions);

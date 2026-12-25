@@ -41,8 +41,9 @@ import { useWorkspace } from '../context/WorkspaceContext.tsx';
 import { triggerBlobDownload } from '../lib/format.ts';
 import { playSound } from '../lib/sound.ts';
 import { Button } from './UI.tsx';
+import { ManualInstallWizard } from './ManualInstallWizard.tsx';
 
-type Mode = 'choose' | 'solo' | 'friends';
+type Mode = 'choose' | 'solo' | 'friends' | 'guide';
 
 export const PlayExportModal: React.FC = () => {
   const {
@@ -259,11 +260,11 @@ export const PlayExportModal: React.FC = () => {
     playSound('downloadComplete');
     pushToast(`Exported ${res.fileName}`, 'success');
     setLastExportGuide({
-      title: 'Manual installation checklist ready',
+      title: `Manual installation package ready (${res.exportKind === 'documentation-only' ? 'Documentation-only' : 'Requires manual downloads'})`,
       steps: [
-        'Extract the ZIP to read INSTALL_GUIDE.md.',
+        'Extract the ZIP and open README-FIRST.md first, then INSTALL_GUIDE.md.',
         `Create a fresh ${pack.loader} instance for Minecraft ${pack.minecraftVersion}.`,
-        'Download each listed mod from its official page into the matching folder.',
+        'Download each listed mod from its official page into the matching folder (or follow the interactive Installation Guide below).',
       ],
     });
   };
@@ -374,27 +375,35 @@ export const PlayExportModal: React.FC = () => {
         </div>
 
         <div className="p-5 space-y-5">
-          {/* Step 1: Clean 2-Choice First Screen */}
+          {/* Step 1: Clean 3-Choice First Screen */}
           {mode === 'choose' && (
             <div className="space-y-4">
+              {pack.mods.filter((m) => m.enabled).length === 0 && (
+                <div className="flex items-start gap-2 rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+                  <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
+                  <span>
+                    This pack currently has <strong className="text-[var(--text)]">0 enabled mods</strong>. You can still export a valid loader-only/vanilla manifest or follow the manual setup guide.
+                  </span>
+                </div>
+              )}
               <p className="text-sm text-[var(--text-secondary)]">
                 How do you want to play this project? Choose below to see only the exports and instructions you need.
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
                   type="button"
                   onClick={() => {
                     playSound('tap');
                     setMode('solo');
                   }}
-                  className="group p-5 rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/30 text-left transition-all cursor-pointer"
+                  className="group p-4 rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/30 text-left transition-all cursor-pointer"
                 >
-                  <div className="h-10 w-10 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                    <User className="w-5 h-5" />
+                  <div className="h-9 w-9 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                    <User className="w-4 h-4" />
                   </div>
                   <div className="text-sm font-semibold text-[var(--text)]">Play Solo</div>
                   <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                    Export for Prism Launcher, Modrinth App, CurseForge-compatible ZIP, manual install, or MODX Connect.
+                    Connect handoff, .mrpack import, CurseForge ZIP, or Manual Install ZIP.
                   </p>
                 </button>
 
@@ -404,14 +413,31 @@ export const PlayExportModal: React.FC = () => {
                     playSound('tap');
                     setMode('friends');
                   }}
-                  className="group p-5 rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:border-[#A56AEF] hover:bg-[#A56AEF]/10 text-left transition-all cursor-pointer"
+                  className="group p-4 rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:border-[#A56AEF] hover:bg-[#A56AEF]/10 text-left transition-all cursor-pointer"
                 >
-                  <div className="h-10 w-10 rounded-lg bg-[#A56AEF]/15 text-[#C69AF9] flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                    <Users className="w-5 h-5" />
+                  <div className="h-9 w-9 rounded-lg bg-[#A56AEF]/15 text-[#C69AF9] flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                    <Users className="w-4 h-4" />
                   </div>
                   <div className="text-sm font-semibold text-[var(--text)]">Play With Friends</div>
                   <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                    Generate matching client & dedicated server exports, check host limits, and keep visual assets client-only.
+                    Join a server, build a server package, check host limits, or share a join code.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('tap');
+                    setMode('guide');
+                  }}
+                  className="group p-4 rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)]/60 hover:bg-[var(--elevated)] text-left transition-all cursor-pointer"
+                >
+                  <div className="h-9 w-9 rounded-lg bg-[var(--elevated)] text-[var(--text)] flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                    <Wrench className="w-4 h-4" />
+                  </div>
+                  <div className="text-sm font-semibold text-[var(--text)]">Installation Guide</div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                    Step-by-step Windows (SKlauncher, Prism) & Android (Pojav, MJ) wizard.
                   </p>
                 </button>
               </div>
@@ -422,6 +448,11 @@ export const PlayExportModal: React.FC = () => {
                 </span>
               </div>
             </div>
+          )}
+
+          {/* Interactive Manual Installation Wizard */}
+          {mode === 'guide' && (
+            <ManualInstallWizard pack={pack} />
           )}
 
           {/* Play Solo Exports */}
@@ -458,6 +489,10 @@ export const PlayExportModal: React.FC = () => {
                   <Button variant="secondary" size="sm" onClick={() => handleLaunchConnect('repair')}>
                     <Wrench className="w-3.5 h-3.5" />
                     Repair
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleLaunchConnect('open-instance')}>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open Instance
                   </Button>
                 </div>
                 {connectAttempt && (
@@ -526,12 +561,17 @@ export const PlayExportModal: React.FC = () => {
                 <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] flex flex-col gap-2">
                   <div className="text-sm font-semibold text-[var(--text)]">Manual Install ZIP</div>
                   <p className="text-xs text-[var(--text-secondary)] flex-1">
-                    Human-readable checklist with official download links and folder placement instructions.
+                    Includes <code className="font-mono">README-FIRST.md</code>, checklist, official download links, and folder rules. Documentation + manifest (no JAR binaries).
                   </p>
-                  <Button variant="secondary" size="sm" onClick={handleManualZip}>
-                    <Download className="w-3.5 h-3.5" />
-                    Export Manual ZIP
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" className="flex-1" onClick={handleManualZip}>
+                      <Download className="w-3.5 h-3.5" />
+                      Export ZIP
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setMode('guide')}>
+                      Guide
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>

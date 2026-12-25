@@ -66,11 +66,32 @@ pub fn get_launcher_capabilities() -> Vec<DetectedLauncher> {
         .map(|d| d.join("ATLauncher").join("instances"));
     let atl_detected = atl_dir.as_ref().map(|p| p.exists()).unwrap_or(false);
 
+    // SKlauncher (Creator's primary Windows target — no undocumented CLI flags assumed)
+    let sklauncher_dir = config_dir.as_ref().map(|d| d.join("sklauncher"));
+    let sklauncher_detected = sklauncher_dir.as_ref().map(|p| p.exists()).unwrap_or(false)
+        || config_dir
+            .as_ref()
+            .map(|d| d.join(".minecraft").join("sklauncher").exists())
+            .unwrap_or(false);
+
     // Official Minecraft Launcher (Guided)
     let official_dir = config_dir.as_ref().map(|d| d.join(".minecraft"));
     let official_detected = official_dir.as_ref().map(|p| p.exists()).unwrap_or(false);
 
     vec![
+        DetectedLauncher {
+            id: "sklauncher".to_string(),
+            name: "SKlauncher".to_string(),
+            support_level: "guided".to_string(),
+            detected: sklauncher_detected,
+            instances_dir: official_dir.clone().map(|p| p.to_string_lossy().to_string()),
+            executable_path: None,
+            mrpack_import: false,
+            isolated_instances: true,
+            direct_launch_cli: false,
+            direct_server_join: false,
+            notes: "Guided Windows target. Select an approved custom Game Directory to isolate instances; launch and sign-in stay inside SKlauncher (no undocumented CLI flags assumed).".to_string(),
+        },
         DetectedLauncher {
             id: "prism".to_string(),
             name: "Prism Launcher".to_string(),
@@ -126,7 +147,7 @@ pub fn get_launcher_capabilities() -> Vec<DetectedLauncher> {
         DetectedLauncher {
             id: "minecraft-official".to_string(),
             name: "Official Minecraft Launcher".to_string(),
-            support_level: "guided".to_string(),
+            support_level: "manual-only".to_string(),
             detected: official_detected,
             instances_dir: official_dir.map(|p| p.to_string_lossy().to_string()),
             executable_path: None,
@@ -134,7 +155,33 @@ pub fn get_launcher_capabilities() -> Vec<DetectedLauncher> {
             isolated_instances: false,
             direct_launch_cli: false,
             direct_server_join: false,
-            notes: "No direct third-party modpack import. Use Manual Install ZIP or Prism Launcher for isolated modded instances.".to_string(),
+            notes: "No direct third-party modpack import. Use Manual Install ZIP with a custom Game Directory or Prism Launcher.".to_string(),
+        },
+        DetectedLauncher {
+            id: "pojavlauncher".to_string(),
+            name: "PojavLauncher (Android)".to_string(),
+            support_level: "manual-only".to_string(),
+            detected: false,
+            instances_dir: None,
+            executable_path: None,
+            mrpack_import: false,
+            isolated_instances: true,
+            direct_launch_cli: false,
+            direct_server_join: false,
+            notes: "Android guidance only (not applicable to Windows desktop detection). Follow the web Manual Installation Wizard for scoped storage steps.".to_string(),
+        },
+        DetectedLauncher {
+            id: "mj-launcher".to_string(),
+            name: "MJ Launcher (Android)".to_string(),
+            support_level: "manual-only".to_string(),
+            detected: false,
+            instances_dir: None,
+            executable_path: None,
+            mrpack_import: false,
+            isolated_instances: true,
+            direct_launch_cli: false,
+            direct_server_join: false,
+            notes: "Android guidance only (not applicable to Windows desktop detection). Use Manual Install ZIP inside MJ Launcher.".to_string(),
         },
     ]
 }

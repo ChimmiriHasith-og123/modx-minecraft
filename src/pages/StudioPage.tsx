@@ -55,9 +55,10 @@ import { generatePresentationCardBlob } from '../lib/presentationCard.ts';
 import { DependencyGraph } from '../components/DependencyGraph.tsx';
 import { StudioAssetsPanel, StudioHostingPanel } from '../components/StudioContentPanel.tsx';
 import { MergePackModal } from '../components/MergePackModal.tsx';
+import { ManualInstallWizard } from '../components/ManualInstallWizard.tsx';
 import { Button, CompatibilityText, ConfirmDialog, EmptyState, ModIcon } from '../components/UI.tsx';
 
-type StudioTab = 'mods' | 'content' | 'hosting' | 'graph' | 'snapshots' | 'progression' | 'export';
+type StudioTab = 'mods' | 'content' | 'hosting' | 'guide' | 'graph' | 'snapshots' | 'progression' | 'export';
 
 export const StudioPage: React.FC = () => {
   const {
@@ -867,6 +868,7 @@ export const StudioPage: React.FC = () => {
                       { id: 'mods', label: `Installed (${selectedPack.mods.length})`, icon: Package },
                       { id: 'content', label: 'Worlds & Assets', icon: Globe },
                       { id: 'hosting', label: 'Hosting', icon: Server },
+                      { id: 'guide', label: 'Install Guide', icon: BookOpen },
                       ...(!simpleMode
                         ? [
                             { id: 'graph' as const, label: 'Dependency graph', icon: GitBranch },
@@ -1131,6 +1133,9 @@ export const StudioPage: React.FC = () => {
 
               {/* Tab: Hosting */}
               {tab === 'hosting' && <StudioHostingPanel pack={selectedPack} />}
+
+              {/* Tab: Reopenable Installation Guide */}
+              {tab === 'guide' && <ManualInstallWizard pack={selectedPack} />}
 
               {/* Tab: Interactive SVG Dependency Graph */}
               {tab === 'graph' && (
