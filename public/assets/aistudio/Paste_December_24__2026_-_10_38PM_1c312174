@@ -1,0 +1,1100 @@
+# MODX — FINAL FUNCTIONAL EXPANSION
+
+Creator: Hasith Chimmiri (CreativeOG123)
+
+Mascot: OG Developer Edition
+
+Extend the existing MODX application into a complete Minecraft modding, project management, installation and multiplayer preparation ecosystem.
+
+This prompt consolidates the final functional requirements.
+
+Preserve all existing working features, authentication, creator attribution, visual identity, animations, interface sounds, mobile responsiveness and performance optimizations.
+
+Reuse existing components and systems rather than creating duplicate implementations.
+
+# PART 1 — UNIVERSAL PROJECT WORKSPACE
+
+## 1. Quick project creation
+
+Add a clearly visible global plus icon.
+
+Clicking it should open a compact creation menu:
+
+- Custom modpack.
+- AI-generated modpack.
+- Import existing modpack.
+- Multiplayer server project.
+
+Allow users to create an empty custom project without AI or authentication.
+
+Ask only for essential information:
+
+- Project name.
+- Minecraft version.
+- Modloader.
+
+Make advanced configuration optional.
+
+A player who wants only two or three mods should be able to create a project, add mods and export it within a few clicks.
+
+## 2. Project architecture
+
+Unify all existing modpack editing functionality under one project system.
+
+Support:
+
+- Mods.
+- Worlds.
+- Data packs.
+- Resource packs.
+- Shaders.
+- Configurations.
+- Server settings.
+- Device profiles.
+- Gameplay guides.
+- Snapshots.
+- Downloads.
+- Export settings.
+
+Maintain one authoritative project manifest.
+
+Do not duplicate project data across separate modules.
+
+Persist changes safely.
+
+Support undo and snapshots where appropriate.
+
+## 3. Quick Add system
+
+Every supported catalog item must have an accessible plus icon.
+
+When clicked:
+
+- Add to the active compatible project.
+- Offer project selection if necessary.
+- Offer quick creation if no project exists.
+- Resolve required dependencies automatically.
+- Preserve existing compatible versions.
+- Detect incompatibilities.
+- Preview consequential changes.
+- Save the result.
+- Provide undo.
+
+Do not require unnecessary confirmation dialogs for simple compatible additions.
+
+Require confirmation for destructive or incompatible changes.
+
+## 4. Automatic dependency resolution
+
+Preserve the deterministic dependency resolver.
+
+Support:
+
+- Recursive dependencies.
+- Optional dependencies.
+- Incompatible dependencies.
+- Shared dependencies.
+- Version constraints.
+- Pinned versions.
+- Circular dependency detection.
+- Minecraft version constraints.
+- Modloader constraints.
+- Client/server distinctions.
+- Cross-provider references.
+
+Never silently omit required dependencies.
+
+Explain unresolved conflicts in understandable language.
+
+## 5. World management
+
+Allow users to:
+
+- Import existing worlds.
+- Discover authorized downloadable maps.
+- Attach worlds to projects.
+- Configure custom world seeds.
+- Attach data packs.
+- View world metadata.
+- Export compatible world structures.
+- Create backups.
+
+Never overwrite existing worlds without confirmation.
+
+Warn about world-generation changes and version incompatibilities.
+
+Validate archive contents and extraction paths.
+
+## 6. Data pack management
+
+Support discovery and local import of data packs.
+
+Validate Minecraft compatibility and pack metadata.
+
+Allow users to:
+
+- Add and remove data packs.
+- Reorder supported priorities.
+- Attach data packs to worlds.
+- Include data packs in supported server exports.
+
+Explain world-specific installation requirements.
+
+## 7. Resource packs and shaders
+
+Support independent visual customization.
+
+Include:
+
+- Resource pack discovery.
+- Shader discovery.
+- Local imports.
+- Required rendering dependencies.
+- Resource pack priorities.
+- Client-specific visual profiles.
+
+Keep client-only visual assets out of dedicated server packages.
+
+Do not force every multiplayer participant to use identical shaders or resource packs.
+
+## 8. Local imports
+
+Support authorized local files:
+
+- Mod JARs.
+- ZIP archives.
+- Worlds.
+- Resource packs.
+- Shaders.
+- Data packs.
+- Existing modpack manifests.
+
+Inspect metadata without executing uploaded code.
+
+Detect duplicate files and compatibility issues.
+
+Protect existing project data.
+
+# PART 2 — PLAY AND EXPORT
+
+## 9. Unified Play interface
+
+Add a clear Play or Export action inside projects.
+
+Provide two primary choices:
+
+- Play Solo.
+- Play With Friends.
+
+Do not expose complicated technical export settings before the user selects a workflow.
+
+## 10. Single-player exports
+
+Support:
+
+- Valid Modrinth .mrpack files.
+- Valid supported CurseForge ZIP manifests.
+- MODX project manifests.
+- Permitted manual installation ZIP archives.
+
+Provide launcher-specific installation instructions.
+
+Support legitimate launchers according to their verified capabilities.
+
+Explain required Minecraft versions, modloaders and runtime prerequisites.
+
+Never claim a website can directly launch Minecraft without a supported local integration.
+
+## 11. Universal installation archives
+
+Generate ready-to-extract archives where legally and technically possible.
+
+Include:
+
+- Authorized mod files.
+- Configurations.
+- Resource packs.
+- Shader packs.
+- Data packs.
+- Worlds where selected.
+- Installation guide.
+- MODX manifest.
+
+Clearly identify files requiring separate authorized downloads.
+
+Do not claim incomplete archives are ready to play.
+
+Never redistribute files contrary to provider or author permissions.
+
+## 12. Multiplayer exports
+
+Generate matching player and dedicated server packages.
+
+Separate:
+
+- Shared gameplay mods.
+- Client-only mods.
+- Server-only mods.
+- Required dependencies.
+- Optional visual assets.
+
+Preserve required matching versions.
+
+Generate a multiplayer compatibility report.
+
+Flag uncertain mod environment requirements instead of guessing.
+
+## 13. Multiplayer setup guide
+
+After export, provide clear instructions for:
+
+- Installing the client pack.
+- Preparing the server.
+- Installing the required modloader.
+- Adding server mods.
+- Installing worlds.
+- Installing data packs.
+- Configuring supported settings.
+- Connecting to the server.
+- Diagnosing version mismatches.
+
+Provide different instructions based on the selected hosting provider.
+
+# PART 3 — HOSTING HUB
+
+## 14. Hosting provider research
+
+Research current official documentation for relevant Minecraft hosting providers.
+
+Include:
+
+- Falix.
+- Aternos.
+- Minehut.
+- MCSRVR Hosting, if the provider can be reliably identified.
+- Other relevant free hosting providers.
+- Self-hosted servers.
+- Supported Pterodactyl-based panels.
+
+Do not invent provider capabilities, API endpoints or resource allocations.
+
+Maintain a provider capability registry.
+
+Include:
+
+- Official website.
+- Documentation links.
+- Free and paid plan information.
+- Published RAM allocation.
+- CPU restrictions.
+- Storage restrictions.
+- Modloader support.
+- Custom modpack support.
+- File upload support.
+- World upload support.
+- Data pack support.
+- Official API availability.
+- Authorized SFTP availability.
+- Last verification date.
+
+Distinguish verified, unsupported and unknown capabilities.
+
+## 15. Hosting selection
+
+Provide a simple hosting selection interface.
+
+Show only information relevant to the current project.
+
+Allow users to compare supported providers by:
+
+- Resource limits.
+- Mod support.
+- Upload restrictions.
+- Ease of installation.
+- Compatibility with the selected project.
+
+Never recommend a host solely because it offers more RAM.
+
+Account for CPU limitations, storage, player count and hosting restrictions.
+
+## 16. Authorized account connections
+
+Where official provider integrations exist, support documented authorization.
+
+Retrieve authorized information such as:
+
+- Server identifier.
+- Server name.
+- Allocated RAM.
+- CPU allocation.
+- Storage allocation.
+- Current resource usage.
+- Server status.
+- Minecraft version.
+- Installed modloader.
+- Installed files where authorized.
+
+A username alone is not authorization.
+
+Never collect hosting account passwords.
+
+Never scrape private dashboards without authorization.
+
+Never bypass hosting restrictions, authentication or activity checks.
+
+Use scoped credentials and secure storage.
+
+Allow users to disconnect integrations.
+
+## 17. Manual server profiles
+
+Provide manual configuration when direct integration is unavailable.
+
+Allow users to enter:
+
+- Hosting provider.
+- Server name.
+- Server address.
+- Allocated RAM.
+- CPU information.
+- Storage capacity.
+- Expected player count.
+- Minecraft version.
+- Modloader.
+- Existing installed mods.
+
+Offer verified published plan defaults.
+
+Clearly distinguish published defaults from actual account allocations.
+
+Manual configuration must remain useful without API access.
+
+## 18. Hosting-aware AI generation
+
+Allow AI Builder to use selected server profiles.
+
+Consider:
+
+- Server resource budget.
+- Client resource budgets.
+- Concurrent players.
+- Mod complexity.
+- World-generation workload.
+- Entity-heavy gameplay.
+- Provider restrictions.
+- Storage requirements.
+- Required dependencies.
+
+Recommend compatible lightweight alternatives where necessary.
+
+Preserve requested gameplay themes.
+
+Allow users to edit all generated projects manually.
+
+Never guarantee performance based solely on mod count or download size.
+
+## 19. Hosting compatibility reports
+
+Before export, report:
+
+- Minecraft compatibility.
+- Modloader compatibility.
+- Required dependencies.
+- Host catalog availability.
+- Unsupported files.
+- Upload restrictions.
+- Storage requirements.
+- Estimated resource pressure.
+- World compatibility.
+- Client/server separation.
+
+Clearly distinguish estimates from measured data.
+
+Never silently remove unsupported mods.
+
+## 20. Provider-specific exports
+
+For providers supporting custom file uploads:
+
+Generate compatible server packages and installation instructions.
+
+For catalog-restricted providers:
+
+Generate exact mod installation checklists and compatible alternatives.
+
+For providers supporting documented modpack imports:
+
+Generate the required archive format.
+
+For self-hosted servers:
+
+Provide supported dedicated server setup packages and instructions.
+
+Do not claim direct installation support without verification.
+
+## 21. Authorized server deployment
+
+Where explicitly supported by the provider, implement controlled deployment using official APIs or authorized SFTP.
+
+Before deployment:
+
+- Verify the selected server.
+- Display proposed file changes.
+- Check available storage.
+- Create or request a backup.
+- Request explicit confirmation.
+- Protect existing worlds.
+- Validate file paths.
+
+Display real transfer progress.
+
+Support cancellation and safe recovery.
+
+Never automatically delete server files or restart servers without permission.
+
+Keep deployment experimental until tested against real supported servers.
+
+# PART 4 — SERVER DOCTOR AND PERFORMANCE INTELLIGENCE
+
+## 22. Server Doctor
+
+Extend the existing Doctor module with dedicated multiplayer diagnostics.
+
+Help users understand:
+
+- Low server TPS.
+- High MSPT.
+- High network latency.
+- Client FPS problems.
+- Rubberbanding.
+- Chunk loading delays.
+- Periodic freezes.
+- Memory pressure.
+- Garbage collection pauses.
+- CPU bottlenecks.
+- Storage bottlenecks.
+- Entity overload.
+- World-generation overload.
+- Mod-related tick delays.
+- Server crashes.
+
+Do not treat all lag as a memory problem.
+
+## 23. Explain essential performance metrics
+
+Create an accessible performance knowledge base.
+
+Explain:
+
+TPS:
+
+Minecraft normally targets 20 ticks per second. Sustained lower values can indicate that server simulation is falling behind.
+
+MSPT:
+
+Milliseconds spent processing a server tick. Maintaining 20 TPS generally requires average tick processing to stay within approximately 50 milliseconds.
+
+Ping:
+
+Network round-trip latency between the client and server.
+
+FPS:
+
+Client-side rendering performance, separate from server tick performance.
+
+Memory:
+
+Distinguish allocated memory, used heap, available system memory and garbage collection behavior.
+
+CPU:
+
+Explain that individual thread bottlenecks can occur even when total CPU utilization appears moderate.
+
+Storage:
+
+Explain how slow reads, writes and world saving may affect server responsiveness.
+
+Include beginner-friendly explanations and optional advanced details.
+
+## 24. Diagnostic data sources
+
+Support available authorized sources:
+
+- Server logs.
+- Minecraft crash reports.
+- Hosting telemetry.
+- Official server APIs.
+- Authorized profiler reports.
+- Supported Spark profiler reports.
+- Garbage collection logs.
+- Manually supplied performance measurements.
+- Future MODX Companion telemetry.
+
+Never invent live TPS, MSPT, CPU, RAM or network readings.
+
+Display the data source and measurement timestamp.
+
+When no telemetry exists, provide a manual diagnostic workflow.
+
+## 25. Performance dashboard
+
+Display actual available measurements:
+
+- Current TPS.
+- Average TPS.
+- MSPT.
+- Tick-duration percentiles where available.
+- Memory usage.
+- CPU usage.
+- Player count.
+- Network latency where measured.
+- Entity counts where available.
+- Chunk activity where available.
+- Garbage collection events where available.
+
+Use lightweight charts.
+
+Do not render meaningless empty charts.
+
+Hide unavailable metrics or provide a concise explanation.
+
+Allow users to expand advanced diagnostics voluntarily.
+
+## 26. Lag diagnosis
+
+Analyze evidence to distinguish likely causes.
+
+Examples:
+
+Normal TPS with low FPS:
+
+Investigate client rendering and graphics settings.
+
+Low TPS with high MSPT:
+
+Investigate server processing workload.
+
+High ping with normal TPS:
+
+Investigate network conditions.
+
+Periodic long pauses:
+
+Investigate garbage collection, saving, storage or other blocking operations.
+
+Lag during exploration:
+
+Investigate chunk generation and loading.
+
+High entity-related processing:
+
+Investigate entity-heavy mechanics and farms.
+
+Provide:
+
+- Observed evidence.
+- Likely cause.
+- Confidence level.
+- Recommended investigation.
+- Relevant documentation.
+- Safe suggested changes.
+
+Do not present uncertain diagnoses as confirmed facts.
+
+## 27. Spark profiler integration
+
+Research official Spark documentation.
+
+Support compatible profiler reports or authorized report retrieval where documented.
+
+Help users interpret:
+
+- Tick processing.
+- Expensive methods.
+- Mod-related workload.
+- CPU profiling.
+- Memory information.
+- Garbage collection.
+- Tick-duration distributions.
+
+Preserve source references.
+
+Do not automatically blame a mod merely because its name appears in a profiler report.
+
+Explain that profiling context and workload matter.
+
+## 28. Optimization recommendations
+
+Provide evidence-based recommendations for:
+
+- Simulation distance.
+- View distance.
+- Entity activity.
+- Chunk generation.
+- Compatible optimization mods.
+- World-generation settings.
+- Memory allocation.
+- Java runtime compatibility.
+- Garbage collection investigation.
+- Server configuration.
+
+Respect the selected Minecraft version and modloader.
+
+Avoid generic recommendations that may be incompatible.
+
+Never apply destructive optimizations automatically.
+
+Show possible gameplay tradeoffs.
+
+Require confirmation before changing configurations.
+
+## 29. Server performance documentation
+
+Create a comprehensive but approachable Server Performance Guide.
+
+Include:
+
+- Understanding TPS and MSPT.
+- FPS versus server lag.
+- Diagnosing network latency.
+- Understanding server memory.
+- CPU bottlenecks.
+- Reading profiler reports.
+- Chunk-generation performance.
+- Entity-related lag.
+- Safe optimization practices.
+- Hosting limitations.
+- Backups and rollback.
+- Testing before and after changes.
+
+Use official documentation and reliable technical references.
+
+Link relevant sources.
+
+Provide version-specific guidance where needed.
+
+Avoid fabricated benchmark numbers.
+
+## 30. Performance history
+
+Where actual telemetry is available, support historical comparisons.
+
+Display:
+
+- Before optimization.
+- After optimization.
+- Test conditions.
+- Player count.
+- Relevant configuration changes.
+- Measurement duration.
+
+Do not claim an optimization improved performance without measured evidence.
+
+Avoid unnecessary background polling.
+
+Pause monitoring when disconnected or inactive.
+
+# PART 5 — MODX CONNECT
+
+## 31. Native desktop companion
+
+Create MODX Connect as a separate workspace in the existing repository.
+
+Use Tauri 2, Rust and React TypeScript where compatible.
+
+Reuse MODX schemas, design tokens, mascot assets and validation logic.
+
+Keep the website independently functional.
+
+## 32. Connect MVP
+
+Implement:
+
+- Local .modx manifest import.
+- Supported .mrpack import.
+- Manifest validation.
+- Launcher detection.
+- Manual instance selection.
+- Required version checks.
+- Authorized mod downloads.
+- File integrity verification.
+- Real progress.
+- Cancellation.
+- Retry.
+- Isolated instance creation where supported.
+- Configuration installation.
+- Backup and rollback.
+- Supported launcher opening.
+
+Start with Windows and Prism Launcher.
+
+Expand only after verifying additional launcher formats.
+
+## 33. Website integration
+
+Design a secure handoff between MODX and Connect.
+
+Support a versioned manifest format.
+
+Where implemented and verified, allow a user to open a MODX project in the installed companion.
+
+Require explicit confirmation before local installation.
+
+Do not expose arbitrary command execution through URLs or manifests.
+
+Provide ordinary file downloads as a fallback.
+
+## 34. Connect security
+
+Validate:
+
+- Manifest schemas.
+- Download URLs.
+- File hashes.
+- Archive paths.
+- File sizes.
+- Target directories.
+- External protocol arguments.
+
+Never execute arbitrary commands from manifests.
+
+Never execute downloaded JARs directly.
+
+Never bypass Minecraft ownership verification or authentication.
+
+Never overwrite unrelated files.
+
+Keep provider secrets out of public binaries.
+
+## 35. Native distribution
+
+Prepare appropriate GitHub release workflows.
+
+Document native prerequisites.
+
+Build and test Windows release artifacts first.
+
+Support macOS and Linux when actual builds and testing are available.
+
+Do not fabricate native binaries or successful compilation.
+
+Clearly label experimental builds.
+
+# PART 6 — CLEAN INTERFACE AND PROGRESSIVE DISCLOSURE
+
+## 36. Show only relevant information
+
+Audit every screen.
+
+Hide sections that are irrelevant to the user's current workflow.
+
+For a simple single-player project, do not prominently display:
+
+- Server telemetry.
+- Hosting credentials.
+- Server deployment.
+- Multiplayer configuration.
+- Advanced networking.
+- Empty server diagnostics.
+
+For a multiplayer project, show relevant hosting and compatibility tools.
+
+For users who do not use AI, keep manual project creation fully accessible.
+
+Do not force AI Builder into every workflow.
+
+## 37. Conditional visibility
+
+Only show:
+
+- Resume activity when meaningful activity exists.
+- Recent downloads when actual downloads exist.
+- Favorites when favorites exist.
+- Server telemetry when real data exists.
+- Update notices when updates are available.
+- Cloud status when configured.
+- World-specific options when a world exists.
+- Shader settings when relevant.
+
+Do not fill screens with empty panels.
+
+Keep dedicated empty states inside relevant feature pages.
+
+## 38. Simple and advanced modes
+
+Provide progressive disclosure rather than overwhelming users.
+
+Simple view:
+
+- Project name.
+- Minecraft version.
+- Modloader.
+- Added content.
+- Compatibility.
+- Add button.
+- Play and Export.
+
+Advanced view:
+
+- Dependency graph.
+- Version pinning.
+- Detailed configurations.
+- Resource budgets.
+- Hosting restrictions.
+- Server diagnostics.
+- Detailed export controls.
+
+Make advanced settings expandable.
+
+Preserve user preferences.
+
+Never hide critical warnings.
+
+## 39. Contextual navigation
+
+Keep the primary navigation compact.
+
+Organize related functionality logically.
+
+Use existing modules rather than creating unnecessary new sidebar entries.
+
+Place:
+
+- Hosting inside multiplayer projects and server tools.
+- Server Doctor inside Doctor.
+- World and data pack management inside Projects.
+- Installation options inside Play and Export.
+- MODX Connect access inside installation workflows.
+
+Use secondary navigation only when needed.
+
+## 40. Mobile experience
+
+Preserve responsive portrait and landscape layouts.
+
+Use:
+
+- Compact headers.
+- Accessible bottom navigation.
+- Touch-friendly plus buttons.
+- Responsive project cards.
+- Bottom sheets.
+- Expandable advanced settings.
+- Clear installation actions.
+- Readable diagnostics.
+- Proper keyboard handling.
+- Safe-area support.
+
+Do not squeeze desktop dashboards onto mobile screens.
+
+Use responsive charts and simplified metric summaries.
+
+Preserve project state during orientation changes.
+
+## 41. Visual and interaction polish
+
+Preserve:
+
+- Emerald MODX branding.
+- Purple-and-gold OG mascot.
+- Icon-first statistics.
+- Visible actual download counts.
+- Subtle card enlargement on hover.
+- Smooth animations.
+- Default-enabled interface sounds after permitted user interaction.
+- Existing mute preferences.
+- Reduced-motion support.
+
+Use meaningful text emphasis.
+
+Avoid excessive badges, borders, labels and decorative elements.
+
+Keep essential controls visible without hover.
+
+Pause hidden animations and expensive rendering.
+
+## 42. Creator identity
+
+Preserve the small Creator link beside the MODX logo.
+
+Maintain the dedicated /creator route.
+
+Credit:
+
+Hasith Chimmiri (CreativeOG123)
+
+Creator & Lead Developer of MODX.
+
+Preserve the Developers section, README attribution, creator portfolio and appropriate metadata.
+
+Do not allow creator promotion to interrupt ordinary application workflows.
+
+# PART 7 — FINAL VALIDATION
+
+## 43. Core workflow tests
+
+Test:
+
+- Creating a two-mod custom project.
+- Automatic dependency resolution.
+- Adding mods to existing projects.
+- Adding worlds.
+- Adding data packs.
+- Adding resource packs.
+- Adding shaders.
+- Importing local files.
+- Exporting a single-player pack.
+- Importing the pack into Prism Launcher.
+- Launching Minecraft.
+- Exporting matching multiplayer packs.
+- Starting a compatible dedicated server.
+- Connecting a compatible client.
+
+Do not mark gameplay as verified without actual gameplay testing.
+
+## 44. Hosting and diagnostic tests
+
+Test:
+
+- Manual server profiles.
+- Provider capability accuracy.
+- Unsupported hosting restrictions.
+- Hosting-aware generation.
+- Authorized account connections where available.
+- Actual telemetry retrieval where available.
+- Imported profiler reports.
+- Missing diagnostic data.
+- Low TPS diagnosis.
+- Network versus server lag explanations.
+- Resource estimate uncertainty.
+- Safe optimization previews.
+- Backups and rollback.
+
+Use controlled test fixtures for automated testing.
+
+Never display fixture data as live production telemetry.
+
+## 45. MODX Connect tests
+
+Test:
+
+- Native compilation.
+- Manifest parsing.
+- Invalid manifests.
+- Corrupted downloads.
+- Missing dependencies.
+- Installation cancellation.
+- Retry.
+- Rollback.
+- Launcher detection.
+- Isolated instance installation.
+- Actual Minecraft launch.
+
+Clearly identify untested platforms and launchers.
+
+## 46. Performance and UI audit
+
+Measure application performance.
+
+Check:
+
+- Initial loading.
+- Catalog rendering.
+- Project editing.
+- Dependency resolution.
+- Chart rendering.
+- Memory consumption.
+- API duplication.
+- Animation smoothness.
+- Mobile responsiveness.
+- UI overlaps.
+- Keyboard accessibility.
+- Long text.
+- Large projects.
+
+Preserve visual quality.
+
+Do not claim zero lag across every device.
+
+## 47. GitHub readiness
+
+Update:
+
+- README.
+- Installation instructions.
+- Architecture documentation.
+- Hosting capability documentation.
+- Server Performance Guide.
+- MODX Connect documentation.
+- Environment variable examples.
+- Security documentation.
+- Automated tests.
+- CI workflows.
+- Changelog.
+- RELEASE_READINESS.md.
+
+Keep all private credentials out of the repository.
+
+Document external configuration requirements.
+
+## 48. Implementation order
+
+Phase A:
+
+Universal Projects, Quick Add, worlds, data packs and local imports.
+
+Phase B:
+
+Single-player and multiplayer exports with verified installation guidance.
+
+Phase C:
+
+Manual hosting profiles and hosting-aware compatibility.
+
+Phase D:
+
+Server Doctor, diagnostic imports and performance documentation.
+
+Phase E:
+
+Authorized hosting integrations where officially supported.
+
+Phase F:
+
+MODX Connect native companion.
+
+Phase G:
+
+Progressive disclosure, mobile refinement, testing and release preparation.
+
+Complete each phase with actual verification.
+
+Do not allow unverified advanced integrations to break existing core functionality.
+
+## FINAL DIRECTIVE
+
+Implement the functionality directly in the existing repository.
+
+Do not merely generate interface mockups.
+
+Do not invent live telemetry, provider integrations, native executables, performance improvements or successful test results.
+
+Maintain working fallback workflows.
+
+Report:
+
+- Actual files changed.
+- Implemented functionality.
+- Verified provider capabilities.
+- Native compilation results.
+- Gameplay test results.
+- Performance measurements.
+- Security findings.
+- Remaining limitations.
+- External blockers.
+
+Keep the application exceptionally polished, fast, approachable and useful.
+
+MODX should support someone installing two simple mods just as comfortably as someone building a complex multiplayer adventure.
+
+Discover. Build. Learn. Play.

@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "MODX — Minecraft Modding Platform",
+  "short_name": "MODX",
+  "description": "Open-source Minecraft Java Edition modding platform with real Modrinth discovery, dependency resolution, AI modpack building, crash diagnosis, optimization, and multiplayer sync.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0D1012",
+  "background_color": "#0D1012",
+  "categories": ["games", "utilities", "developer"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

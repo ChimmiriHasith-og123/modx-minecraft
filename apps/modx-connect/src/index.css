@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0D1012;
+  --sidebar: #101417;
+  --surface: #14191C;
+  --elevated: #1C2327;
+  --border: #263036;
+  --accent: #38D996;
+  --accent-soft: rgba(56, 217, 150, 0.14);
+  --accent-og: #A56AEF;
+  --gold-og: #F6CA66;
+  --text: #F1F5F3;
+  --text-muted: #8B9A94;
+}
+
+[data-theme="light"] {
+  --bg: #F4F7F5;
+  --sidebar: #EBF1EE;
+  --surface: #FFFFFF;
+  --elevated: #EFF4F1;
+  --border: #D2DDD7;
+  --accent: #109E69;
+  --accent-soft: rgba(16, 158, 105, 0.12);
+  --accent-og: #7C3AED;
+  --gold-og: #CA8A04;
+  --text: #111815;
+  --text-muted: #55665E;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+@keyframes connect-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.connect-enter {
+  animation: connect-fade-in 200ms ease-out;
+}

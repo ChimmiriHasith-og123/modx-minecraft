@@ -1,0 +1,6 @@
+{
+  "name": "MODX",
+  "description": "Minecraft modding. Without limits. Open-source platform for real Modrinth mod discovery, deterministic dependency resolution, AI modpack building, crash diagnosis, optimization, and cross-device multiplayer sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

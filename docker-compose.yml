@@ -1,0 +1,13 @@
+services:
+  modx:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      # Optional server-side API keys (pass via .env, never commit real keys)
+      - CURSEFORGE_API_KEY=${CURSEFORGE_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GITHUB_REPO=${GITHUB_REPO:-}
+    restart: unless-stopped

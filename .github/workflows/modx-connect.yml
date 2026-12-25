@@ -1,0 +1,65 @@
+name: MODX Connect (Experimental Windows Build)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/modx-connect/**'
+      - '.github/workflows/modx-connect.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}/apps/modx-connect
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          path: .
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ github.workspace }}/apps/modx-connect/package-lock.json
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Verify build environment
+        shell: pwsh
+        run: |
+          Write-Host "Workspace: ${{ github.workspace }}"
+          node -v
+          npm -v
+          rustc --version
+          cargo --version
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend build check
+        run: npm run build
+
+      - name: Run Rust security unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build unsigned experimental Tauri Windows bundle
+        run: npm run tauri build
+
+      - name: Upload unsigned artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: modx-connect-windows-experimental-unsigned
+          path: |
+            ${{ github.workspace }}/apps/modx-connect/src-tauri/target/release/bundle/nsis/*.exe
+            ${{ github.workspace }}/apps/modx-connect/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: warn

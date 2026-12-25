@@ -1,0 +1,2234 @@
+# MODX — The Ultimate Minecraft Modding Platform
+
+**Tagline:** Minecraft modding. Without limits.
+
+**Repository:** modx-minecraft  
+**License:** MIT for original source code  
+**Platforms:** Desktop web, mobile web, PWA and future native applications  
+**Business model:** Free core functionality, open-source code, optional nonintrusive advertising on the hosted website.
+
+---
+
+# 1. MISSION
+
+Build MODX, an exceptionally polished, fully functional Minecraft Java Edition modding ecosystem.
+
+MODX should eliminate the frustration of:
+
+- Finding compatible Minecraft mods.
+- Manually installing dependencies.
+- Resolving mod conflicts.
+- Choosing Minecraft versions.
+- Creating enjoyable modpacks.
+- Fixing crashes.
+- Optimizing Minecraft for weak devices.
+- Playing modded Minecraft with friends.
+- Managing hundreds of installed mods.
+- Transferring modpacks between launchers.
+
+The application must be useful to complete beginners and experienced modpack developers.
+
+Our goal is to create a competitive, intelligent, launcher-independent modding platform with an exceptional user experience.
+
+Do not create a superficial prototype filled with fake functionality.
+
+Build actual working systems.
+
+---
+
+# 2. CORE PRODUCT MODULES
+
+Implement the following interconnected modules:
+
+1. **MODX Explore:** Comprehensive mod discovery.
+2. **MODX AI:** Intelligent conversational modpack generation.
+3. **MODX Studio:** Complete modpack management.
+4. **MODX Doctor:** Crash diagnosis and repair.
+5. **MODX Boost:** Hardware-aware optimization.
+6. **MODX Sync:** Cross-device multiplayer compatibility.
+7. **MODX Core:** Open-source compatibility and dependency engine.
+8. **MODX Downloads:** Download and export management.
+9. **MODX Compare:** Mod, version and modpack comparison.
+10. **MODX Developer:** SDK, API and CLI documentation.
+
+Every module must share the same underlying application data and compatibility engine.
+
+---
+
+# 3. NON-NEGOTIABLE PRODUCT REQUIREMENTS
+
+- No mandatory account registration.
+- No mandatory paid subscription.
+- No AI API key required for ordinary mod management.
+- No fake mods or versions.
+- No fabricated creator information.
+- No fabricated reviews or ratings.
+- No simulated download progress.
+- No fake compatibility guarantees.
+- No nonfunctional buttons disguised as finished features.
+- No unnecessary tracking.
+- No unauthorized redistribution.
+- No Minecraft authentication bypass.
+- No destructive modifications without confirmation.
+- No exposed API credentials.
+- No unnecessary infrastructure costs.
+- Responsive desktop and mobile interfaces.
+- Open-source, modular and maintainable code.
+- Actual tests for critical systems.
+- Portable architecture independent of the development platform.
+
+---
+
+# 4. TECHNOLOGY STACK
+
+Use a modern TypeScript architecture compatible with Google AI Studio Build.
+
+## Frontend
+
+- React.
+- TypeScript.
+- Tailwind CSS.
+- Lucide icons.
+- Accessible UI components.
+- TanStack Query or equivalent.
+- IndexedDB.
+- React Router or equivalent.
+- Web Workers for expensive browser operations.
+- Progressive Web App support.
+
+## Backend
+
+- Node.js.
+- TypeScript.
+- Secure API endpoints.
+- Zod schema validation.
+- Modular services.
+- Request caching.
+- Rate-limit handling.
+- Background jobs where required.
+- Real progress events.
+
+## Core engine
+
+Create an independent TypeScript package that does not depend on React, Gemini or the application interface.
+
+## AI providers
+
+Support an extensible provider interface for:
+
+- Gemini.
+- OpenAI-compatible endpoints.
+- FreeAI-compatible endpoints where supported.
+- Ollama for supported local environments.
+- Additional providers in the future.
+
+Use structured AI responses and runtime validation.
+
+## Testing
+
+- Vitest.
+- React Testing Library.
+- Playwright where supported.
+- Deterministic fixtures.
+- Separate live API integration tests.
+
+## Distribution
+
+- GitHub repository.
+- Hosted web application.
+- Installable PWA.
+- Self-hosted deployment.
+- Future desktop companion.
+- Future Android companion.
+
+Avoid expensive infrastructure wherever possible.
+
+---
+
+# 5. BRANDING AND PREMIUM VISUAL DESIGN
+
+## Brand
+
+Name: MODX
+
+Create an original geometric MODX wordmark with a recognizable emerald-green X.
+
+Create:
+
+- Application icon.
+- Favicon.
+- Loading animation.
+- Consistent module icons.
+- Original visual identity.
+
+Do not copy existing Minecraft launcher branding.
+
+Keep the product name configurable because MODX is a provisional development name.
+
+## Dark theme
+
+Use the following starting palette:
+
+- Background: #0D1012.
+- Sidebar: #111518.
+- Surface: #171C20.
+- Elevated surface: #1D2328.
+- Borders: #293138.
+- Primary accent: #38D996.
+- Accent hover: #52E5AA.
+- Primary text: #F0F4F3.
+- Secondary text: #9AA7AD.
+- Muted text: #68777F.
+- Warning: #E9B44C.
+- Error: #EF6464.
+- Information: #65A9F3.
+
+Implement an equally polished light theme.
+
+## Visual direction
+
+Combine the quality of professional gaming launchers, modern developer tools and premium productivity applications.
+
+The interface must feel custom-designed.
+
+Use:
+
+- Crisp typography.
+- Compact information-rich cards.
+- Carefully designed spacing.
+- Consistent iconography.
+- Smooth transitions.
+- Meaningful animations.
+- Responsive layouts.
+- Skeleton loading states.
+- Excellent empty states.
+- Beautiful mod artwork sourced from official provider metadata.
+
+Avoid:
+
+- Generic AI dashboard layouts.
+- Excessive gradients.
+- Excessive glassmorphism.
+- Random glowing borders.
+- Oversized empty hero sections.
+- Huge rounded containers.
+- Emoji navigation.
+- Decorative elements that reduce usability.
+
+Prioritize visual polish, functionality and performance equally.
+
+---
+
+# 6. APPLICATION NAVIGATION
+
+## Desktop sidebar
+
+WORKSPACE
+
+- Overview.
+- Explore.
+- AI Builder.
+- My Modpacks.
+
+TOOLS
+
+- Doctor.
+- Boost.
+- Sync.
+- Compare.
+
+SYSTEM
+
+- Downloads.
+- Settings.
+- Developer Center.
+
+Include:
+
+- MODX branding.
+- Collapsible sidebar.
+- Global search.
+- Selected modpack context.
+- Notifications.
+- Theme switching.
+- Active download indicator.
+
+Use contextual side panels for:
+
+- Mod details.
+- Dependency information.
+- Compatibility explanations.
+- AI suggestions.
+- Proposed changes.
+
+## Mobile navigation
+
+Create a dedicated mobile experience with:
+
+- Bottom navigation.
+- Compact headers.
+- Touch-friendly controls.
+- Filter drawers.
+- Fullscreen mod detail pages.
+- Responsive modpack editing.
+- Accessible import and export controls.
+
+Do not simply shrink the desktop interface.
+
+Test widths from 360px to 1920px.
+
+---
+
+# 7. FIRST-LAUNCH EXPERIENCE
+
+Allow users to immediately:
+
+- Browse mods.
+- Generate an AI modpack.
+- Create a manual modpack.
+- Import an existing modpack.
+- Repair a broken modpack.
+
+Optional onboarding preferences:
+
+- Device type.
+- Available RAM.
+- Minecraft version.
+- Preferred loader.
+- Gameplay interests.
+- Performance priorities.
+
+Allow onboarding to be skipped.
+
+Store preferences locally.
+
+Do not require registration.
+
+---
+
+# 8. OVERVIEW DASHBOARD
+
+Display actual application data:
+
+- Recently edited modpacks.
+- Quick AI generation.
+- Popular mods.
+- Recently updated mods.
+- Recommended categories.
+- Favorite projects.
+- Recent activity.
+- Active downloads.
+- Modpacks requiring attention.
+- Quick import.
+- Quick crash diagnosis.
+
+For new users, show useful empty states.
+
+Never fabricate saved packs, download history or statistics.
+
+---
+
+# 9. MODX EXPLORE — COMPLETE CONTENT DISCOVERY
+
+Build a comprehensive content discovery platform.
+
+## Supported content
+
+- Minecraft mods.
+- Modpacks.
+- Resource packs.
+- Shader packs.
+- Data packs.
+- Plugins where supported.
+- Libraries.
+- Performance utilities.
+
+## Providers
+
+Implement a complete Modrinth API integration first.
+
+Create extensible adapters for:
+
+- CurseForge.
+- GitHub Releases for explicitly supported projects.
+- Local JAR files.
+- Additional legitimate providers.
+
+Respect provider API requirements, rate limits, licensing and distribution restrictions.
+
+Never bypass provider restrictions.
+
+Expose the complete searchable catalog available through connected providers.
+
+Do not use a small hardcoded mod catalog.
+
+Do not download entire provider databases unnecessarily.
+
+## Search
+
+Implement:
+
+- Real-time search.
+- Debounced requests.
+- Search suggestions.
+- Keyword search.
+- Creator search.
+- Project identifier search.
+- AI-assisted semantic search.
+- Recent searches.
+- Search history.
+- Saved searches.
+- Pagination.
+- Infinite scrolling where appropriate.
+
+AI-assisted search must retrieve actual projects.
+
+## Filters
+
+Support:
+
+- Minecraft version.
+- Fabric.
+- Forge.
+- NeoForge.
+- Quilt.
+- Content type.
+- Category.
+- Client-side compatibility.
+- Server-side compatibility.
+- Release stability.
+- Provider.
+- License.
+- Downloads.
+- Popularity.
+- Recently updated.
+- Recently published.
+- Compatibility with selected pack.
+
+## Categories
+
+Include provider-supported categories:
+
+- Adventure.
+- RPG.
+- Magic.
+- Technology.
+- Exploration.
+- Dimensions.
+- World generation.
+- Structures.
+- Bosses.
+- Combat.
+- Creatures.
+- Farming.
+- Food.
+- Decoration.
+- Building.
+- Transportation.
+- Automation.
+- Storage.
+- Utility.
+- Performance.
+- Multiplayer.
+- Quality of life.
+- Libraries.
+- Visual improvements.
+
+## Display modes
+
+- Detailed grid.
+- Compact grid.
+- List view.
+- Comparison selection.
+
+Persist the selected view.
+
+---
+
+# 10. MOD CARDS
+
+Every card should display real available information:
+
+- Official project icon.
+- Project name.
+- Creator.
+- Short description.
+- Provider.
+- Download count.
+- Supported loaders.
+- Relevant Minecraft versions.
+- Last updated date.
+- Categories.
+- Selected pack compatibility.
+- Favorite button.
+- Add-to-pack button.
+- Open details button.
+
+Use appropriate fallback icons when artwork is unavailable.
+
+Never invent ratings or compatibility information.
+
+---
+
+# 11. COMPLETE MOD DETAIL PAGES
+
+Create premium, comprehensive detail pages.
+
+## Header
+
+Display:
+
+- Official icon.
+- Project name.
+- Creator or organization.
+- Short description.
+- Downloads.
+- Followers where available.
+- Published date.
+- Updated date.
+- License.
+- Supported loaders.
+- Supported Minecraft versions.
+- Client/server compatibility.
+- Recommended compatible version.
+- Add-to-pack action.
+- Favorite action.
+- Official project link.
+
+## Overview tab
+
+Render the actual project description.
+
+Support safe Markdown rendering, images, links and formatting.
+
+Sanitize all external content.
+
+## Gallery tab
+
+Display official screenshots and media.
+
+Include:
+
+- Fullscreen previews.
+- Gallery navigation.
+- Captions where available.
+- Lazy-loaded images.
+
+## Versions tab
+
+Display all accessible versions with:
+
+- Version name.
+- Version number.
+- Minecraft compatibility.
+- Loader compatibility.
+- Release date.
+- Release, beta or alpha status.
+- File size.
+- Downloads where available.
+- Changelog.
+- Dependencies.
+- Declared incompatibilities.
+- File hashes where available.
+
+Support filtering, sorting, version selection and version pinning.
+
+Highlight versions compatible with the selected modpack.
+
+## Dependencies tab
+
+Display:
+
+- Required dependencies.
+- Optional dependencies.
+- Embedded dependencies.
+- Declared incompatible projects.
+- Dependency relationships.
+- Installation status.
+
+## Creator tab
+
+Display actual available creator information:
+
+- Creator name.
+- Avatar.
+- Organization.
+- Public profile.
+- Other published projects.
+- Official source repository.
+- Social links.
+- Donation links where provided.
+
+## Reviews and community tab
+
+Display genuine reviews, ratings and discussions only where authorized provider data exists.
+
+If unavailable, clearly state that the provider does not expose reviews.
+
+Never fabricate community content.
+
+Prepare an optional future native review system with appropriate moderation, reporting and spam prevention.
+
+## Compatibility tab
+
+Display:
+
+- Minecraft compatibility.
+- Loader compatibility.
+- Dependency status.
+- Declared conflicts.
+- Community-reported conflicts.
+- Hardware considerations.
+- Client/server suitability.
+- Runtime testing evidence where available.
+
+Distinguish confirmed information from estimates.
+
+---
+
+# 12. MODX AI — INTELLIGENT MODPACK GENERATOR
+
+Create a flagship conversational modpack builder.
+
+Example user request:
+
+"Create a fantasy survival modpack with dragons, magic, dungeons, bosses and meaningful progression. I have a gaming PC, but my friend plays Minecraft on Android with limited RAM."
+
+## Input configuration
+
+Support:
+
+- Natural-language description.
+- Minecraft version or Automatic.
+- Loader or Automatic.
+- Device type.
+- Total system RAM.
+- Allocated Minecraft RAM.
+- CPU and GPU where known.
+- Desired mod count.
+- Difficulty.
+- Single-player or multiplayer.
+- Exploration preferences.
+- Combat preferences.
+- Magic preferences.
+- Technology preferences.
+- Building preferences.
+- Performance priority.
+- Required mods.
+- Excluded mods.
+
+Make advanced settings collapsible.
+
+## Presets
+
+Include:
+
+- Medieval fantasy.
+- Dragon adventure.
+- Magic and sorcery.
+- Industrial automation.
+- Space exploration.
+- Cozy farming.
+- Horror survival.
+- Ocean exploration.
+- Skyblock.
+- RPG progression.
+- Vanilla Plus.
+- Maximum performance.
+- Multiplayer adventure.
+- Custom.
+
+Presets must represent preferences, not hardcoded mod lists.
+
+## Generation pipeline
+
+1. Interpret user preferences.
+2. Generate a structured gameplay plan.
+3. Search real provider catalogs.
+4. Retrieve actual candidate projects.
+5. Evaluate version and loader availability.
+6. Rank candidates.
+7. Select compatible versions.
+8. Resolve recursive dependencies.
+9. Evaluate declared incompatibilities.
+10. Evaluate community compatibility rules.
+11. Evaluate hardware limitations.
+12. Recommend compatible optimization mods.
+13. Identify unnecessary gameplay overlap.
+14. Generate progression suggestions.
+15. Validate the pack.
+16. Present a complete editable result.
+
+Show actual progress.
+
+Support cancellation and retry.
+
+## AI reliability
+
+AI must never invent:
+
+- Mod names presented as verified projects.
+- Project identifiers.
+- Versions.
+- Download URLs.
+- File hashes.
+- Dependencies.
+- Creator details.
+- Reviews.
+- Compatibility evidence.
+
+Verify selected projects through real provider APIs.
+
+Validate structured AI responses.
+
+Treat external descriptions and logs as untrusted data.
+
+## Generation results
+
+Display:
+
+- Pack name.
+- Description.
+- Minecraft version.
+- Loader.
+- Selected mods.
+- Required dependencies.
+- Categories.
+- Estimated download size.
+- Hardware considerations.
+- Progression objectives.
+- Compatibility status.
+- Known conflicts.
+- Unresolved issues.
+- Recommendation explanations.
+
+Allow editing before saving or exporting.
+
+---
+
+# 13. CONVERSATIONAL PACK EDITING
+
+Allow users to request changes such as:
+
+- Add more bosses.
+- Make the pack lighter.
+- Remove technology mods.
+- Add more dimensions.
+- Replace a particular mod.
+- Improve multiplayer compatibility.
+- Add realistic survival mechanics.
+- Change Minecraft version.
+- Change loader.
+- Reduce memory requirements.
+- Add quality-of-life improvements.
+
+Every request must generate a structured change preview showing:
+
+- Added mods.
+- Removed mods.
+- Changed versions.
+- New dependencies.
+- Removed dependencies.
+- Compatibility consequences.
+- Performance considerations.
+
+Require confirmation for significant changes.
+
+Never silently remove explicitly requested mods.
+
+Revalidate after modifications.
+
+---
+
+# 14. AUTOMATIC VERSION SELECTION
+
+When Minecraft version or loader is set to Automatic, evaluate:
+
+- Desired gameplay.
+- Required mods.
+- Loader support.
+- Stable releases.
+- Dependency availability.
+- Optimization options.
+- Project maintenance.
+- Multiplayer requirements.
+
+Do not automatically select the newest Minecraft version.
+
+Compare promising Minecraft version and loader combinations.
+
+Explain the selection.
+
+If required mods are unavailable, offer compatible alternatives or different versions.
+
+---
+
+# 15. MODX CORE — ADVANCED DEPENDENCY ENGINE
+
+This is the most important technical system.
+
+Build a deterministic constraint-based solver with backtracking.
+
+## Supported constraints
+
+- Recursive required dependencies.
+- Optional dependencies.
+- Embedded dependencies.
+- Exact versions.
+- Supported version ranges.
+- Minecraft version constraints.
+- Loader constraints.
+- Loader version constraints.
+- Client/server requirements.
+- Declared incompatibilities.
+- Duplicate projects.
+- Duplicate mod identifiers.
+- Circular dependencies.
+- Pinned versions.
+
+## Resolution algorithm
+
+1. Retrieve candidate versions.
+2. Filter by Minecraft version.
+3. Filter by loader.
+4. Filter by environment.
+5. Apply pinned constraints.
+6. Evaluate dependency requirements.
+7. Select a candidate.
+8. Resolve dependencies recursively.
+9. Check incompatibilities.
+10. Backtrack when constraints cannot be satisfied.
+
+Use deterministic ordering.
+
+Memoize repeated queries.
+
+Limit pathological search cases.
+
+Never freeze indefinitely.
+
+Do not assume all mod versions follow semantic versioning.
+
+Respect loader-specific and provider-specific version semantics.
+
+## Output
+
+Return:
+
+- Selected projects.
+- Selected versions.
+- Required dependencies.
+- Optional dependency suggestions.
+- Dependency graph.
+- Conflicts.
+- Unresolved constraints.
+- Alternative solutions.
+- Human-readable explanations.
+- Validation status.
+
+## Conflict explanations
+
+Example:
+
+"Mod A requires Library X version 2.x, while Mod B requires Library X version 3.x. No shared compatible version was found."
+
+Offer:
+
+- Alternative mod versions.
+- Compatible replacements.
+- Minecraft version changes.
+- Removal of optional conflicting projects.
+
+Require confirmation before removing requested mods.
+
+## Compatibility levels
+
+Clearly distinguish:
+
+- Metadata-compatible.
+- Known conflict.
+- Unresolved.
+- Runtime-tested.
+
+Metadata compatibility does not guarantee successful Minecraft startup.
+
+---
+
+# 16. INTELLIGENT MOD SUBSTITUTION
+
+When a desired mod is unavailable:
+
+- Search real alternative projects.
+- Evaluate gameplay similarities.
+- Evaluate Minecraft compatibility.
+- Evaluate loader compatibility.
+- Resolve dependencies.
+- Explain important gameplay differences.
+- Present multiple alternatives where available.
+
+Never silently replace a requested mod.
+
+Require user confirmation.
+
+---
+
+# 17. REPRODUCIBLE LOCKFILES
+
+Create a documented MODX lockfile format.
+
+Include:
+
+- Schema version.
+- Pack identifier.
+- Pack name.
+- Minecraft version.
+- Loader.
+- Loader version.
+- Provider identifiers.
+- Project identifiers.
+- Version identifiers.
+- File identifiers.
+- Authorized download URLs.
+- File hashes.
+- Dependency relationships.
+- Client/server environment.
+- User-selected mods.
+- Automatically installed dependencies.
+- Pinned versions.
+- Resolution metadata.
+
+Support import and export.
+
+Identical resolved inputs should produce reproducible results.
+
+Never include API credentials or personal information.
+
+---
+
+# 18. INTERACTIVE DEPENDENCY GRAPH
+
+Create an efficient dependency visualization.
+
+Allow users to:
+
+- Inspect dependencies.
+- Inspect dependent projects.
+- Identify shared libraries.
+- Highlight conflicts.
+- Locate orphaned dependencies.
+- Collapse groups.
+- Search nodes.
+- Inspect version constraints.
+
+Visually distinguish:
+
+- User-selected mods.
+- Required dependencies.
+- Optional dependencies.
+- Conflicts.
+- Unresolved dependencies.
+
+Support large modpacks efficiently.
+
+Provide an accessible list alternative.
+
+---
+
+# 19. MODX STUDIO — COMPLETE PACK MANAGEMENT
+
+Support:
+
+- Create.
+- Rename.
+- Duplicate.
+- Import.
+- Export.
+- Archive.
+- Restore.
+- Delete with confirmation.
+- Search.
+- Sort.
+- Tags.
+- Favorites.
+
+## Pack overview
+
+Display:
+
+- Pack icon.
+- Name.
+- Description.
+- Minecraft version.
+- Loader.
+- Loader version.
+- Mod count.
+- Dependency count.
+- Validation status.
+- Download size.
+- Hardware profile.
+- Last modified date.
+
+## Installed mods table
+
+Display:
+
+- Icon.
+- Name.
+- Creator.
+- Installed version.
+- Compatible update.
+- Category.
+- Provider.
+- Enabled status.
+- Dependency status.
+- Compatibility status.
+- Actions.
+
+## Actions
+
+- Add.
+- Remove.
+- Enable.
+- Disable.
+- Update.
+- Downgrade.
+- Replace.
+- Pin.
+- Unpin.
+- Inspect dependencies.
+- Open project details.
+
+## Bulk operations
+
+- Update selected.
+- Enable selected.
+- Disable selected.
+- Remove selected.
+- Validate selected.
+- Resolve missing dependencies.
+- Export selected.
+
+Preview significant changes.
+
+Use transactional updates to avoid corrupting packs.
+
+---
+
+# 20. SNAPSHOTS AND ROLLBACK
+
+Create snapshots before significant modifications.
+
+Record:
+
+- Selected mods.
+- Versions.
+- Dependencies.
+- Pack settings.
+- Configuration changes.
+- Date.
+- Change description.
+
+Allow snapshot comparison.
+
+Display added, removed, updated and downgraded projects.
+
+Provide rollback support.
+
+Never destroy the only existing pack configuration.
+
+---
+
+# 21. MODX DOCTOR — CRASH DIAGNOSIS AND REPAIR
+
+Create an exceptionally useful troubleshooting system.
+
+## Inputs
+
+Support:
+
+- Minecraft crash reports.
+- latest.log.
+- debug.log.
+- Modrinth .mrpack.
+- Supported CurseForge manifests.
+- ZIP archives.
+- Individual JAR files.
+- User-selected mods folders where supported.
+- MODX lockfiles.
+- Pasted crash text.
+
+## JAR inspection
+
+Inspect metadata without executing imported code.
+
+Support:
+
+- fabric.mod.json.
+- quilt.mod.json.
+- META-INF/mods.toml.
+- META-INF/neoforge.mods.toml.
+- Supported nested dependency metadata.
+
+Apply archive security and decompression limits.
+
+## Diagnostics
+
+Detect where evidence permits:
+
+- Missing dependencies.
+- Duplicate mods.
+- Duplicate identifiers.
+- Incorrect Minecraft versions.
+- Incorrect loaders.
+- Unsupported Java versions.
+- Dependency version conflicts.
+- Declared incompatibilities.
+- Mixin failures.
+- Class-loading failures.
+- Missing classes.
+- Memory exhaustion.
+- Corrupted archives.
+- Client/server mismatches.
+- Graphics initialization problems.
+- Common startup failures.
+
+## Results
+
+For every issue show:
+
+- Title.
+- Severity.
+- Evidence.
+- Affected projects.
+- Confidence.
+- Plain-language explanation.
+- Recommended repair.
+- Alternative repair.
+- Relevant sources.
+
+Distinguish confirmed problems from suspected causes.
+
+## Repair pipeline
+
+1. Inspect imported files.
+2. Identify problems.
+3. Retrieve relevant provider metadata.
+4. Generate repair proposal.
+5. Preview all changes.
+6. Request confirmation.
+7. Create backup or snapshot.
+8. Apply supported changes.
+9. Revalidate.
+10. Report results.
+
+If browser restrictions prevent direct repair, generate a corrected manifest or export.
+
+Never falsely claim files were modified.
+
+## Privacy
+
+Redact sensitive information before external AI processing:
+
+- Usernames.
+- Personal filesystem paths.
+- Access tokens.
+- IP addresses.
+- Credentials.
+
+Require consent before sending imported logs to external AI services.
+
+---
+
+# 22. MODX BOOST — HARDWARE OPTIMIZATION
+
+Support device profiles for:
+
+- Low-end PC.
+- Mid-range PC.
+- High-end PC.
+- Gaming laptop.
+- Android Java launcher.
+- Dedicated server.
+- Custom device.
+
+Support configurable RAM allocations.
+
+Distinguish total system RAM from Minecraft allocation.
+
+## Hardware detection
+
+Where supported, detect:
+
+- Operating system.
+- CPU core count.
+- Approximate memory.
+- Graphics capabilities.
+- Device type.
+
+Allow manual configuration.
+
+Do not falsely claim complete hardware detection.
+
+## Recommendations
+
+Recommend compatible:
+
+- Rendering optimizations.
+- Memory optimizations.
+- Entity optimizations.
+- Game logic optimizations.
+- Chunk-loading improvements.
+- Startup optimizations.
+- Render distance.
+- Simulation distance.
+- Graphics settings.
+- Particle settings.
+- Shader settings.
+- Java version.
+
+Avoid redundant or conflicting optimization combinations.
+
+## Performance considerations
+
+Evaluate potential resource usage from:
+
+- World generation.
+- Structures.
+- Entities.
+- High-resolution textures.
+- Shaders.
+- Dimensions.
+- Automation systems.
+
+Label estimates appropriately.
+
+Never fabricate FPS benchmarks.
+
+## Profiles
+
+- Maximum performance.
+- Balanced.
+- Maximum visual quality.
+- Low-memory.
+- Mobile-friendly.
+- Server-focused.
+
+Preview all proposed changes.
+
+---
+
+# 23. MODX SYNC — CROSS-DEVICE MULTIPLAYER
+
+This should be a major competitive advantage.
+
+Allow players using different devices to generate a shared modpack.
+
+Example:
+
+- Player A: Gaming PC.
+- Player B: Low-end laptop.
+- Player C: Android Java launcher.
+
+## Player configuration
+
+Collect:
+
+- Nickname.
+- Platform.
+- Available RAM.
+- Allocated RAM.
+- Hardware profile.
+- Visual preferences.
+
+## Shared pack architecture
+
+Separate:
+
+- Shared required gameplay mods.
+- Server-only mods.
+- Client-only optional mods.
+- Device-specific optimization mods.
+- Device-specific visual settings.
+
+Never remove shared gameplay requirements in a way that breaks multiplayer.
+
+## Exports
+
+Generate:
+
+- Shared server manifest.
+- Standard PC client.
+- Low-end PC client.
+- Android client.
+- High-quality visual client.
+
+Explain profile differences.
+
+## Pack comparison
+
+Detect:
+
+- Missing required mods.
+- Extra mods.
+- Version mismatches.
+- Loader mismatches.
+- Minecraft version mismatches.
+- Relevant configuration differences.
+
+Generate synchronization proposals.
+
+Do not guarantee multiplayer compatibility without testing.
+
+---
+
+# 24. AI PROGRESSION DESIGNER
+
+Generate meaningful progression based on actual installed mods.
+
+Possible stages:
+
+- Early survival.
+- Equipment development.
+- Exploration.
+- Magic progression.
+- Technology progression.
+- Dungeon exploration.
+- Boss encounters.
+- Endgame objectives.
+
+Only reference mechanics supported by verified mod documentation.
+
+Allow users to configure:
+
+- Difficulty.
+- Progression length.
+- Exploration focus.
+- Combat focus.
+- Magic focus.
+- Technology focus.
+
+Generate:
+
+- Objectives.
+- Milestones.
+- Recommended order.
+- Relevant installed mods.
+- Optional challenges.
+
+Export a readable progression guide.
+
+Future quest integration may support compatible quest mods, but do not claim implementation until actual supported quest files are generated and tested.
+
+---
+
+# 25. LAUNCHER-INDEPENDENT COMPATIBILITY
+
+MODX must not require Minecraft account authentication for mod management.
+
+Support appropriate manifests, exports or installation guidance for:
+
+- Official Minecraft Launcher.
+- Prism Launcher.
+- Modrinth App.
+- CurseForge.
+- Other compatible Java launchers.
+- Android Java launcher environments.
+
+Support user-selected mods folders.
+
+Leave game ownership and authentication to the launcher.
+
+Do not implement authentication bypasses or distribute Minecraft game files.
+
+## Desktop limitations
+
+Browsers cannot freely access arbitrary directories or launch Java applications.
+
+Use user-approved file access where supported.
+
+Prepare a future desktop companion for:
+
+- Launcher instance detection.
+- Direct installation.
+- Java detection.
+- Runtime launch testing.
+- Performance monitoring.
+
+## Mobile limitations
+
+Provide full mobile browsing, generation, diagnosis and export.
+
+Support portable manifests and permitted ZIP exports.
+
+Explain operating-system restrictions.
+
+Never fake direct installation capabilities.
+
+---
+
+# 26. DOWNLOAD MANAGER
+
+Implement actual supported download operations.
+
+Features:
+
+- Download queue.
+- Concurrent downloads.
+- Progress tracking.
+- Download size.
+- Cancellation.
+- Retry.
+- Hash verification.
+- Temporary file handling.
+- Cache reuse.
+- Failure recovery.
+- Download history.
+
+Use authorized provider URLs.
+
+Respect distribution restrictions.
+
+Never rehost files without permission.
+
+Never fabricate progress.
+
+---
+
+# 27. EXPORT ENGINE
+
+Support:
+
+- Modrinth .mrpack.
+- MODX lockfile.
+- Universal JSON manifest.
+- Client manifest.
+- Server manifest.
+- Portable ZIP where permitted.
+- Mods folder export where permitted.
+- CurseForge-compatible manifest where supported.
+
+Validate:
+
+- Required manifest fields.
+- Minecraft version.
+- Loader.
+- File identifiers.
+- File hashes.
+- Dependencies.
+- Archive paths.
+- Environment constraints.
+
+Generate real downloadable files.
+
+Never create empty archives.
+
+Use manifest-based distribution when direct redistribution is restricted.
+
+---
+
+# 28. IMPORT ENGINE
+
+Support:
+
+- MODX lockfiles.
+- Modrinth modpacks.
+- Supported CurseForge manifests.
+- Individual JAR files.
+- User-selected mods folders.
+- ZIP archives.
+- Plain-text mod lists.
+
+Workflow:
+
+1. Select files.
+2. Inspect safely.
+3. Extract metadata.
+4. Match projects against providers.
+5. Identify unknown projects.
+6. Present import preview.
+7. Validate.
+8. Save.
+
+Preserve unknown local mods.
+
+Explain unsupported files instead of silently deleting them.
+
+---
+
+# 29. COMPARISON WORKSPACE
+
+Allow users to compare:
+
+- Two mods.
+- Two versions.
+- Two modpacks.
+- Two snapshots.
+- Two hardware profiles.
+
+Display actual differences:
+
+- Gameplay descriptions.
+- Minecraft versions.
+- Loaders.
+- Dependencies.
+- File sizes.
+- Update dates.
+- Licenses.
+- Client/server requirements.
+- Added and removed projects.
+- Known compatibility issues.
+
+Do not invent quality scores.
+
+---
+
+# 30. FAVORITES AND COLLECTIONS
+
+Allow users to:
+
+- Favorite projects.
+- Create collections.
+- Organize collections by theme.
+- Save projects for later.
+- Add collections to packs.
+- Export collections.
+- Search saved projects.
+
+Store locally by default.
+
+No mandatory account.
+
+---
+
+# 31. COMMUNITY COMPATIBILITY DATABASE
+
+Create an open-source compatibility rules system.
+
+Each rule includes:
+
+- Unique identifier.
+- Affected projects.
+- Affected versions.
+- Minecraft versions.
+- Loaders.
+- Conflict type.
+- Description.
+- Evidence source.
+- Suggested resolution.
+- Verification status.
+- Last verified date.
+
+Statuses:
+
+- Provider-declared.
+- Runtime-confirmed.
+- Community-reported.
+- Unverified.
+
+Validate rules against a documented schema.
+
+Allow community contributions through GitHub.
+
+Never present unverified reports as confirmed facts.
+
+---
+
+# 32. SETTINGS
+
+## Appearance
+
+- Dark theme.
+- Light theme.
+- System theme.
+- Reduced motion.
+- Compact mode.
+- Catalog view.
+
+## AI
+
+- Provider selection.
+- Model selection.
+- Endpoint configuration.
+- API credentials.
+- Connection testing.
+- Enable or disable AI.
+- Privacy preferences.
+
+Protect API credentials.
+
+## Providers
+
+- Modrinth status.
+- CurseForge configuration where supported.
+- Provider availability.
+- Cache controls.
+- Rate-limit information.
+
+## Minecraft
+
+- Default version.
+- Default loader.
+- Default hardware profile.
+- Default memory allocation.
+- Default release stability.
+
+## Downloads
+
+- Concurrent download limit.
+- Cache preferences.
+- Export preferences.
+
+## Privacy
+
+- Local data management.
+- Data export.
+- Data deletion.
+- External AI consent.
+- Optional telemetry.
+
+Telemetry disabled by default.
+
+## About
+
+- Application version.
+- License.
+- Repository.
+- Documentation.
+- Changelog.
+- Known limitations.
+- Issue reporting.
+
+---
+
+# 33. MODX CORE DEVELOPER SDK
+
+Create a reusable TypeScript package exposing:
+
+- Provider search.
+- Project metadata.
+- Version discovery.
+- Dependency resolution.
+- Compatibility validation.
+- Lockfile generation.
+- Crash diagnostics.
+- Optimization recommendations.
+- Modpack export.
+
+Example intended API:
+
+```typescript
+import { ModpackBuilder } from "@modx/core";
+
+const builder = new ModpackBuilder({
+  minecraftVersion: "auto",
+  loader: "fabric",
+  allocatedRamMB: 3072
+});
+
+const proposal = await builder.generate({
+  prompt: "Fantasy survival with dragons and magic"
+});
+
+const resolved = await builder.resolve(proposal);
+
+const archive = await builder.export(resolved, {
+  format: "mrpack"
+});
+```
+
+Implement real functionality behind documented interfaces.
+
+Provide a CLI where feasible:
+
+```text
+modx search sodium
+modx resolve pack.json
+modx validate pack.json
+modx diagnose latest.log
+modx export pack.json --format mrpack
+```
+
+Keep the SDK independent of the interface.
+
+---
+
+# 34. WEBSITE AND SEARCH ENGINE DISCOVERY
+
+The hosted website must be useful without downloading the repository.
+
+Create accessible, shareable routes for:
+
+- Homepage.
+- Mod discovery.
+- AI modpack generator.
+- Mod compatibility checker.
+- Crash log analyzer.
+- Minecraft optimization tools.
+- Multiplayer modpack comparison.
+- Modpack converter.
+- Documentation.
+- About.
+- Privacy policy.
+- Terms.
+- Open-source repository.
+
+Implement:
+
+- Meaningful page titles.
+- Meta descriptions.
+- Canonical URLs.
+- Sitemap.
+- Robots configuration.
+- Open Graph metadata.
+- Shareable links.
+- Fast initial loading.
+- Accessible HTML.
+- Server rendering or prerendering where appropriate.
+
+Create original, genuinely useful explanatory content.
+
+Do not generate thousands of thin, duplicated or misleading SEO pages.
+
+Respect provider requirements when displaying third-party metadata.
+
+---
+
+# 35. OPTIONAL MONETIZATION ARCHITECTURE
+
+Keep core functionality free.
+
+Prepare optional advertisement placement components for the hosted website.
+
+Requirements:
+
+- Advertising disabled by default.
+- No advertisements in the self-hosted version unless explicitly enabled.
+- No advertisements covering controls.
+- No misleading download buttons.
+- No forced advertisement interaction.
+- No pop-up advertisements.
+- No unnecessary tracking.
+- No advertising inside critical repair workflows.
+- Appropriate privacy and consent controls.
+- No fabricated publisher identifiers.
+
+Do not activate real advertising without an authorized publisher account and appropriate policy compliance.
+
+The open-source application must remain usable without advertising.
+
+---
+
+# 36. SECURITY
+
+Implement:
+
+- Runtime input validation.
+- Safe Markdown rendering.
+- Cross-site scripting prevention.
+- Path traversal prevention.
+- Archive extraction security.
+- Decompression limits.
+- Upload size limits.
+- File hash verification.
+- Approved backend request destinations.
+- Server-side request forgery prevention.
+- Secure credential handling.
+- Rate limiting.
+- Destructive-operation confirmations.
+- Crash-log redaction.
+- External content isolation.
+
+Never execute imported JAR files during inspection.
+
+Never execute arbitrary AI-generated commands.
+
+Never expose secrets in logs or frontend bundles.
+
+Document security limitations in SECURITY.md.
+
+---
+
+# 37. PERFORMANCE
+
+The application itself must remain lightweight.
+
+Implement:
+
+- Lazy-loaded routes.
+- Efficient metadata caching.
+- Request deduplication.
+- Debounced searches.
+- Pagination.
+- Virtualized lists.
+- Lazy-loaded artwork.
+- Cancellation of obsolete requests.
+- Efficient state management.
+- Web Workers where useful.
+- Efficient dependency graph rendering.
+- Responsive progress reporting.
+
+Avoid:
+
+- Loading entire provider catalogs.
+- Rendering thousands of cards simultaneously.
+- Excessive animation.
+- Unnecessary dependencies.
+- Blocking the UI thread.
+- Repeated identical API requests.
+
+Support management of hundreds of mods.
+
+Measure actual performance where possible.
+
+Never fabricate benchmarks.
+
+---
+
+# 38. ACCESSIBILITY
+
+Support:
+
+- Keyboard navigation.
+- Visible focus indicators.
+- Screen-reader labels.
+- Accessible dialogs.
+- Appropriate contrast.
+- Reduced motion.
+- Touch-friendly controls.
+- Meaningful error messages.
+
+Test viewport widths:
+
+- 360px.
+- 390px.
+- 768px.
+- 1024px.
+- 1440px.
+- 1920px.
+
+Avoid horizontal overflow.
+
+---
+
+# 39. ERROR HANDLING
+
+Every feature must have appropriate:
+
+- Loading state.
+- Empty state.
+- Success state.
+- Error state.
+- Retry action.
+- Cancellation where relevant.
+
+Handle:
+
+- Provider outages.
+- Rate limits.
+- Invalid credentials.
+- Network failures.
+- Missing metadata.
+- Unsupported versions.
+- Unsatisfiable constraints.
+- Invalid archives.
+- Export failures.
+- Browser permission restrictions.
+- AI response validation failures.
+
+Never silently swallow important errors.
+
+---
+
+# 40. REPOSITORY STRUCTURE
+
+Use a clean modular architecture:
+
+```text
+modx-minecraft/
+├── apps/
+│   ├── web/
+│   └── server/
+├── packages/
+│   ├── core/
+│   ├── providers/
+│   ├── resolver/
+│   ├── intelligence/
+│   ├── diagnostics/
+│   ├── optimization/
+│   ├── synchronization/
+│   ├── exporters/
+│   ├── schemas/
+│   ├── sdk/
+│   └── ui/
+├── compatibility-db/
+├── tests/
+├── benchmarks/
+├── examples/
+├── docs/
+├── scripts/
+├── .github/
+│   ├── workflows/
+│   └── ISSUE_TEMPLATE/
+├── .env.example
+├── .gitignore
+├── package.json
+├── README.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── CHANGELOG.md
+├── ROADMAP.md
+├── DEVELOPMENT_STATUS.md
+└── LICENSE
+```
+
+Adapt when required by the development environment.
+
+Do not create empty packages merely to match the structure.
+
+---
+
+# 41. GITHUB RELEASE QUALITY
+
+Create a professional README containing:
+
+- MODX branding.
+- Clear product explanation.
+- Actual implemented features.
+- Actual screenshots.
+- Live demonstration link when available.
+- Installation instructions.
+- Development instructions.
+- Configuration.
+- Architecture.
+- Example workflows.
+- Supported providers.
+- Known limitations.
+- Contribution instructions.
+- License.
+- Roadmap.
+
+Never fabricate stars, downloads or contributors.
+
+Create CI workflows for:
+
+- Dependency installation.
+- Type checking.
+- Linting.
+- Unit tests.
+- Build verification.
+
+Create contribution documentation for:
+
+- Provider adapters.
+- Compatibility rules.
+- Bug reports.
+- Testing.
+- Coding standards.
+
+Prepare releases only after acceptance gates pass.
+
+---
+
+# 42. AUTOMATED TESTING
+
+Test:
+
+- Provider normalization.
+- Search filters.
+- Version selection.
+- Recursive dependencies.
+- Shared dependencies.
+- Circular dependencies.
+- Version conflicts.
+- Backtracking.
+- Pinned versions.
+- Missing dependencies.
+- Declared incompatibilities.
+- Duplicate identifiers.
+- Client/server constraints.
+- Lockfile reproducibility.
+- Import validation.
+- Export correctness.
+- Archive security.
+- Crash log parsing.
+- AI structured outputs.
+- Pack persistence.
+- Snapshot restoration.
+- Network failures.
+- Rate limits.
+- Frontend workflows.
+
+Use deterministic fixtures.
+
+Separate live API tests.
+
+Never claim tests passed unless they were actually executed successfully.
+
+---
+
+# 43. REAL-WORLD ACCEPTANCE SCENARIOS
+
+## Scenario A: Mod discovery
+
+Search for Sodium.
+
+Display actual creator information, versions, dependencies and loaders.
+
+Add a compatible version to a pack.
+
+## Scenario B: Lightweight fantasy
+
+Generate a fantasy pack containing:
+
+- Dragons.
+- Magic.
+- Dungeons.
+- Bosses.
+- Exploration.
+- Progression.
+
+Target Fabric and a 2 GB memory allocation.
+
+Resolve actual dependencies and explain hardware limitations.
+
+## Scenario C: Cross-device multiplayer
+
+Generate a shared adventure pack for:
+
+- Gaming PC.
+- Low-end laptop.
+- Android Java launcher.
+
+Produce shared gameplay manifests and separate optimization profiles.
+
+## Scenario D: Broken modpack
+
+Import a large modpack.
+
+Identify supported missing dependencies and incompatible versions.
+
+Generate a repair preview.
+
+Preserve the original configuration.
+
+## Scenario E: Conflicting constraints
+
+Select mods requiring conflicting library versions.
+
+Find a compatible solution or explain why no solution exists.
+
+## Scenario F: Real export
+
+Generate a valid .mrpack archive.
+
+Inspect and validate its manifest.
+
+Test it in a compatible launcher when local testing is available.
+
+## Scenario G: No AI
+
+Disable AI.
+
+Search, create, manage, resolve, validate and export a pack.
+
+## Scenario H: Mobile
+
+Complete primary workflows using a 390px viewport.
+
+## Scenario I: Network failure
+
+Simulate a provider outage.
+
+Display actionable errors and retry controls.
+
+## Scenario J: Rollback
+
+Modify a pack.
+
+Restore an earlier snapshot.
+
+Verify that previous selections and versions are recovered.
+
+---
+
+# 44. IMPLEMENTATION ROADMAP
+
+Prioritize complete working vertical slices.
+
+## PHASE 1 — Functional foundation
+
+Implement:
+
+- Application architecture.
+- Premium design system.
+- Responsive navigation.
+- Real Modrinth API integration.
+- Search and filtering.
+- Mod cards.
+- Detail pages.
+- Version browsing.
+- Creator information.
+- Pack creation.
+- Add-to-pack.
+- Dependency resolution.
+- Compatibility validation.
+- Local persistence.
+- Real .mrpack export.
+- Automated core tests.
+
+Acceptance gate:
+
+A user can search real mods, select compatible versions, resolve dependencies, save a pack and export a valid manifest.
+
+## PHASE 2 — Intelligence
+
+Implement:
+
+- Gemini integration.
+- Provider abstraction.
+- Natural-language generation.
+- Structured AI outputs.
+- Automatic version selection.
+- Conversational editing.
+- Hardware profiles.
+- Optimization recommendations.
+- Progression guides.
+
+Acceptance gate:
+
+A user can generate a real modpack, inspect it, modify it and export it.
+
+## PHASE 3 — Advanced systems
+
+Implement:
+
+- Complete Studio.
+- Snapshots.
+- Dependency graphs.
+- Doctor diagnostics.
+- Repair previews.
+- Imports.
+- Multiplayer profiles.
+- Comparisons.
+- Download history.
+
+Acceptance gate:
+
+Users can manage existing packs, diagnose supported problems and synchronize manifests.
+
+## PHASE 4 — Polish and release
+
+Implement and verify:
+
+- Mobile experience.
+- Accessibility.
+- Error handling.
+- Performance.
+- Security.
+- Automated tests.
+- Documentation.
+- GitHub CI.
+- Website metadata.
+- Example workflows.
+- Release preparation.
+
+Do not rush unfinished systems into a public release.
+
+---
+
+# 45. DEVELOPMENT STATUS TRACKING
+
+Maintain DEVELOPMENT_STATUS.md.
+
+For every feature record:
+
+- Feature name.
+- Status.
+- Relevant files.
+- Implementation details.
+- Tests written.
+- Tests executed.
+- Test results.
+- Known limitations.
+- Remaining work.
+
+Statuses:
+
+- NOT STARTED.
+- IN PROGRESS.
+- IMPLEMENTED.
+- TESTED.
+- BLOCKED.
+
+Only mark features TESTED when relevant tests actually pass.
+
+Maintain ROADMAP.md and CHANGELOG.md.
+
+---
+
+# 46. FINAL EXECUTION INSTRUCTIONS
+
+Start implementing MODX immediately.
+
+Do not respond with only a development plan.
+
+Inspect the available environment.
+
+Create actual source files.
+
+Establish the premium visual design system.
+
+Begin with this complete working workflow:
+
+Real mod discovery → mod details → version selection → add to pack → recursive dependency resolution → compatibility validation → save → real export.
+
+Use actual Modrinth API data.
+
+Do not populate production screens with fake projects.
+
+Do not build beautiful interfaces over nonexistent systems.
+
+If an API is unavailable, show a proper error state.
+
+If credentials are required, implement configuration.
+
+If an operating-system restriction prevents a feature, explain the limitation and implement the best supported alternative.
+
+Run available tests.
+
+Fix discovered problems.
+
+Preserve working functionality.
+
+Proceed through the remaining implementation phases after each acceptance gate passes.
+
+At every major milestone report:
+
+- Completed features.
+- Files created or modified.
+- Tests executed.
+- Actual test results.
+- Known limitations.
+- Blockers.
+- Remaining work.
+- Next implementation phase.
+
+The complete product must be:
+
+- Exceptionally polished.
+- Genuinely useful.
+- Reliable.
+- Fast.
+- Mobile-friendly.
+- Open-source.
+- Accessible without registration.
+- Extensible.
+- Affordable to host.
+- Easy to contribute to.
+- Suitable for a professional public GitHub release.
+
+Do not declare MODX complete simply because the interface looks impressive.
+
+Build a Minecraft modding platform that people have a genuine reason to use repeatedly.
+
+**BUILD MODX.**
