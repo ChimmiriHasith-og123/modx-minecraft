@@ -9,8 +9,15 @@ import {
   Monitor,
   Smartphone,
   Globe,
+  RefreshCw,
 } from 'lucide-react';
-import { LAUNCHER_CAPABILITIES } from '../../packages/core/index.ts';
+import {
+  LAUNCHER_CAPABILITIES,
+  checkForAppUpdates,
+  isValidGitHubRepoSlug,
+  parseGitHubReleasePayload,
+  type AppUpdateCheckResult,
+} from '../../packages/core/index.ts';
 import { useWorkspace } from '../context/WorkspaceContext.tsx';
 import { formatBytes, formatRelativeDate } from '../lib/format.ts';
 import { detectTargetPlatform, loadPreferredLauncherId, savePreferredLauncherId } from '../lib/runtime.ts';
@@ -22,10 +29,39 @@ export const DownloadsPage: React.FC = () => {
   const [preferredLauncher, setPreferredLauncher] = React.useState(() =>
     loadPreferredLauncherId(platform)
   );
+  const [releaseRepo, setReleaseRepo] = React.useState('');
+  const [checkingUpdates, setCheckingUpdates] = React.useState(false);
+  const [updateResult, setUpdateResult] = React.useState<AppUpdateCheckResult | null>(null);
 
   const handleLauncherChange = (id: string) => {
     setPreferredLauncher(id);
     savePreferredLauncherId(id);
+  };
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdates(true);
+    try {
+      const trimmed = releaseRepo.trim();
+      const query = trimmed && isValidGitHubRepoSlug(trimmed) ? `?repo=${encodeURIComponent(trimmed)}` : '';
+      const serverRes = await fetch(`/api/releases/latest${query}`);
+      if (serverRes.ok) {
+        const data = (await serverRes.json()) as {
+          configured?: boolean;
+          repo?: string;
+          release?: unknown;
+        };
+        if (data.configured && data.release) {
+          if (data.repo && !trimmed) setReleaseRepo(data.repo);
+          setUpdateResult(parseGitHubReleasePayload(data.release, '0.1.0'));
+          return;
+        }
+      }
+      setUpdateResult(await checkForAppUpdates(trimmed, '0.1.0'));
+    } catch {
+      setUpdateResult(await checkForAppUpdates(releaseRepo.trim(), '0.1.0'));
+    } finally {
+      setCheckingUpdates(false);
+    }
   };
 
   return (
@@ -111,6 +147,72 @@ export const DownloadsPage: React.FC = () => {
             </option>
           ))}
         </select>
+      </section>
+
+      {/* Safe Update Checker (GitHub Releases) */}
+      <section className="p-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text)]">Check for Companion Updates</h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Current companion release: <strong>v0.1.0</strong>. Reads official GitHub Releases only and never auto-installs unverified files.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={releaseRepo}
+              onChange={(e) => setReleaseRepo(e.target.value)}
+              placeholder="owner/repo (optional)"
+              aria-label="GitHub repository slug"
+              className="h-9 px-3 rounded-md border border-[var(--border)] bg-[var(--bg)] text-xs font-mono text-[var(--text)] w-48"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={checkingUpdates}
+              onClick={handleCheckUpdates}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdates ? 'animate-spin' : ''}`} />
+              {checkingUpdates ? 'Checking…' : 'Check Updates'}
+            </Button>
+          </div>
+        </div>
+        {updateResult && (
+          <div className="p-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg)] text-xs space-y-2">
+            <div className="text-[var(--text)] font-medium">{updateResult.message}</div>
+            {updateResult.releaseUrl && (
+              <a
+                href={updateResult.releaseUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+              >
+                View Official GitHub Release <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+            {updateResult.assets.length > 0 && (
+              <div className="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
+                {updateResult.assets.map((asset) => (
+                  <div key={asset.downloadUrl} className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-mono text-[var(--text-secondary)] truncate">{asset.name}</span>
+                    <a
+                      href={asset.downloadUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--accent)] hover:underline shrink-0"
+                    >
+                      Download ({formatBytes(asset.sizeBytes)})
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Updating preserves all modpacks, saved worlds, launcher preferences, and download caches.
+            </p>
+          </div>
+        )}
       </section>
 
       {downloadHistory.length === 0 ? (

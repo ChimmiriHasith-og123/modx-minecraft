@@ -91,15 +91,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK (without obsolete tools package)
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'cmdline-tools;latest platform-tools platforms;android-34 build-tools;34.0.0 ndk;27.0.12077973'
 
-      - name: Install Android NDK 27 & platform tools
+      - name: Configure and verify Android SDK/NDK environment
         shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973" >/dev/null
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          NDK_PATH="${SDK_ROOT}/ndk/27.0.12077973"
+          if [ ! -d "$NDK_PATH" ]; then
+            echo "ERROR: Expected NDK directory missing at $NDK_PATH"
+            exit 1
+          fi
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "NDK_HOME=${NDK_PATH}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${NDK_PATH}" >> "$GITHUB_ENV"
+          echo "${SDK_ROOT}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=${JAVA_HOME}"
+          echo "ANDROID_HOME=${SDK_ROOT}"
+          echo "NDK_HOME=${NDK_PATH}"
+          ls -la "${SDK_ROOT}/build-tools/34.0.0" >/dev/null
+          ls -la "${SDK_ROOT}/platforms/android-34" >/dev/null
 
       - name: Setup Rust stable toolchain with Android targets
         uses: dtolnay/rust-toolchain@stable
@@ -119,27 +135,94 @@ jobs:
             npx tauri android init --ci
           fi
 
-      - name: Copy MODX Android launcher bridge (PojavLauncher & MJ Launcher)
+      - name: Integrate MODX Android Kotlin bridge and validate manifest
         shell: bash
         run: |
           PKG_DIR="src-tauri/gen/android/app/src/main/java/dev/modx/connect"
           mkdir -p "$PKG_DIR"
           cp android-bridge/ModxLauncherBridge.kt "$PKG_DIR/ModxLauncherBridge.kt"
-          MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ] && ! grep -q "net.kdt.pojavlaunch" "$MANIFEST"; then
-            sed -i 's|<application|<queries><package android:name="net.kdt.pojavlaunch" /><package android:name="git.artdeell.mjlaunch" /></queries>\n    <application|' "$MANIFEST"
-          fi
-          if [ -f "$MANIFEST" ] && ! grep -q 'android:scheme="modx"' "$MANIFEST"; then
-            sed -i 's|</activity>|    <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="modx" android:host="connect" /></intent-filter>\n        </activity>|' "$MANIFEST"
-          fi
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
 
-      - name: Build unsigned Android APK (arm64)
-        run: npx tauri android build --apk --target aarch64
+          manifest_path = Path("src-tauri/gen/android/app/src/main/AndroidManifest.xml")
+          if not manifest_path.exists():
+              raise SystemExit(f"ERROR: Generated manifest not found at {manifest_path}")
 
-      - name: Upload Android APK artifact
+          text = manifest_path.read_text(encoding="utf-8")
+
+          if "android.permission.INTERNET" not in text:
+              text = text.replace(
+                  "<application",
+                  '    <uses-permission android:name="android.permission.INTERNET" />\n    <application',
+                  1,
+              )
+
+          if "net.kdt.pojavlaunch" not in text:
+              queries_block = (
+                  '    <queries>\n'
+                  '        <package android:name="net.kdt.pojavlaunch" />\n'
+                  '        <package android:name="git.artdeell.mjlaunch" />\n'
+                  '    </queries>\n'
+                  '    <application'
+              )
+              text = text.replace("<application", queries_block, 1)
+
+          if 'android:scheme="modx"' not in text:
+              deep_link_block = (
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.VIEW" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <category android:name="android.intent.category.BROWSABLE" />\n'
+                  '                <data android:scheme="modx" android:host="connect" />\n'
+                  '            </intent-filter>\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.VIEW" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <data android:mimeType="application/x-modrinth-modpack+zip" />\n'
+                  '                <data android:mimeType="application/json" />\n'
+                  '                <data android:mimeType="application/octet-stream" />\n'
+                  '            </intent-filter>\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.SEND" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <data android:mimeType="application/x-modrinth-modpack+zip" />\n'
+                  '                <data android:mimeType="application/json" />\n'
+                  '                <data android:mimeType="application/octet-stream" />\n'
+                  '            </intent-filter>\n'
+                  '        </activity>'
+              )
+              text = text.replace("</activity>", deep_link_block, 1)
+
+          # Ensure valid XML before saving
+          ET.fromstring(text)
+          manifest_path.write_text(text, encoding="utf-8")
+          print("AndroidManifest.xml patched and validated successfully.")
+          PY
+
+      - name: Build debug-signed Android ARM64 APK
+        run: npx tauri android build --apk --debug --target aarch64
+
+      - name: Verify debug-signed APK exists
+        shell: bash
+        run: |
+          mapfile -t APKS < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "ERROR: No APK file generated!"
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            echo "Found APK: ${apk} ($(du -h "$apk" | cut -f1))"
+            APKSIGNER="${ANDROID_HOME}/build-tools/34.0.0/apksigner"
+            if [ -x "$APKSIGNER" ]; then
+              "$APKSIGNER" verify --print-certs "$apk" | head -n 5
+            fi
+          done
+
+      - name: Upload debug-signed Android ARM64 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: modx-connect-android-unsigned-apk
+          name: modx-connect-android-arm64-debug-apk
           path: |
             ${{ github.workspace }}/apps/modx-connect/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error

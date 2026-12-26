@@ -1499,6 +1499,52 @@ app.get('/api/github/stats', async (_req: Request, res: Response) => {
   }
 });
 
+// Safe GitHub Releases latest-version lookup (read-only, never auto-installs)
+app.get('/api/releases/latest', async (req: Request, res: Response) => {
+  const queryRepo = typeof req.query.repo === 'string' ? req.query.repo.trim() : '';
+  const envRepo = process.env.GITHUB_REPO?.trim() ?? '';
+  const repo = queryRepo || envRepo;
+  if (!repo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || repo.includes('..') || repo.endsWith('.')) {
+    res.json({ configured: false, repo: '' });
+    return;
+  }
+  const cacheKey = `gh:release:${repo}`;
+  const now = Date.now();
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    res.json(cached.data);
+    return;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers: {
+        'User-Agent': USER_AGENT,
+        Accept: 'application/vnd.github+json',
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      res.status(response.status === 404 ? 404 : 502).json({
+        configured: true,
+        repo,
+        error: response.status === 404 ? 'No published release found yet.' : `GitHub API HTTP ${response.status}`,
+      });
+      return;
+    }
+    const release = await response.json();
+    const payload = { configured: true, repo, release };
+    cache.set(cacheKey, { expiresAt: now + 300_000, staleUntil: now + 600_000, data: payload, status: 200 });
+    pruneCache();
+    res.json(payload);
+  } catch {
+    res.status(502).json({ configured: true, repo, error: 'Unable to reach GitHub Releases.' });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 // Mount Vite middlewares in dev, serve dist in production
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

@@ -41,7 +41,7 @@ MODX uses an emerald green interface across core workflows. The purple-and-gold 
 | **MODX Boost, Sync & Hosting Hub** | Verified | Hardware presets, client/server split, verified host registry (FalixNodes, Aternos, exaroton, Minehut, Pterodactyl, Self-Hosted) |
 | **Play & Export (`Play Solo` / `Friends`)** | Verified | `.mrpack`, `.modx.json`, CurseForge-compat ZIP, Manual ZIP, Server ZIP, Aternos checklist |
 | **Accounts & Cloud Sync (`/auth`)** | Requires config | Honest guest-only mode until Firebase Auth/Firestore is configured |
-| **MODX Connect (`apps/modx-connect/`)** | Experimental source | Tauri 2 + Rust + React workspace for Windows/Prism Launcher; see [docs/MODX_CONNECT.md](docs/MODX_CONNECT.md) (unsigned, not compiled in web container) |
+| **MODX Connect (`apps/modx-connect/`)** | Ready for CI / device test | Tauri 2 + Rust + React app (`v0.1.0`) for Windows (NSIS/MSI, SKlauncher/Prism/Modrinth/CurseForge/ATLauncher) & Android (debug-signed ARM64 APK, MJ Launcher/PojavLauncher), Full Studio tab, and safe GitHub Releases updater; see [docs/MODX_CONNECT.md](docs/MODX_CONNECT.md) |
 
 ---
 

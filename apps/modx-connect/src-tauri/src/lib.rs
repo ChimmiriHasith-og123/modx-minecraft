@@ -279,6 +279,304 @@ fn launch_instance(
     Ok(outcome)
 }
 
+#[derive(serde::Serialize, Clone, Debug)]
+struct ReleaseAssetInfo {
+    name: String,
+    size_bytes: u64,
+    download_url: String,
+    platform: String,
+}
+
+#[derive(serde::Serialize, Clone, Debug)]
+struct AppUpdateCheckResult {
+    status: String,
+    current_version: String,
+    latest_version: Option<String>,
+    release_url: Option<String>,
+    release_notes: Option<String>,
+    assets: Vec<ReleaseAssetInfo>,
+    preserves_user_data: bool,
+    auto_install_enabled: bool,
+    message: String,
+}
+
+fn is_valid_github_repo_slug(repo: &str) -> bool {
+    let trimmed = repo.trim();
+    if trimmed.is_empty() || trimmed.contains("..") || trimmed.ends_with('.') {
+        return false;
+    }
+    let parts: Vec<&str> = trimmed.split('/').collect();
+    if parts.len() != 2 {
+        return false;
+    }
+    parts.iter().all(|p| {
+        !p.is_empty()
+            && p.len() <= 100
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+    })
+}
+
+fn is_safe_github_release_url(raw: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(raw) else {
+        return false;
+    };
+    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
+        return false;
+    }
+    matches!(
+        parsed.host_str().map(|h| h.to_ascii_lowercase()).as_deref(),
+        Some("github.com") | Some("objects.githubusercontent.com")
+    )
+}
+
+fn parse_semver_tuple(raw: &str) -> Option<(u64, u64, u64)> {
+    let cleaned = raw
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .split(['-', '+'])
+        .next()?;
+    let nums: Vec<u64> = cleaned
+        .split('.')
+        .map(|s| s.parse::<u64>().ok())
+        .collect::<Option<Vec<u64>>>()?;
+    if nums.len() != 3 {
+        return None;
+    }
+    Some((nums[0], nums[1], nums[2]))
+}
+
+#[tauri::command]
+async fn check_app_updates(repo_slug: String) -> AppUpdateCheckResult {
+    let current_version = env!("CARGO_PKG_VERSION").to_string();
+    let trimmed = repo_slug.trim().to_string();
+    if !is_valid_github_repo_slug(&trimmed) {
+        return AppUpdateCheckResult {
+            status: "not-configured".to_string(),
+            current_version,
+            latest_version: None,
+            release_url: None,
+            release_notes: None,
+            assets: Vec::new(),
+            preserves_user_data: true,
+            auto_install_enabled: false,
+            message: "Enter a valid GitHub repository (owner/repo) to check official releases."
+                .to_string(),
+        };
+    }
+
+    let endpoint = format!("https://api.github.com/repos/{trimmed}/releases/latest");
+    let client = match reqwest::Client::builder()
+        .user_agent(format!("MODX-Connect/{current_version}"))
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+    {
+        Ok(c) => c,
+        Err(_) => {
+            return AppUpdateCheckResult {
+                status: "error".to_string(),
+                current_version,
+                latest_version: None,
+                release_url: None,
+                release_notes: None,
+                assets: Vec::new(),
+                preserves_user_data: true,
+                auto_install_enabled: false,
+                message: "Could not initialize HTTP client for update check.".to_string(),
+            };
+        }
+    };
+
+    let response = match client
+        .get(&endpoint)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(_) => {
+            return AppUpdateCheckResult {
+                status: "error".to_string(),
+                current_version,
+                latest_version: None,
+                release_url: None,
+                release_notes: None,
+                assets: Vec::new(),
+                preserves_user_data: true,
+                auto_install_enabled: false,
+                message: "Could not reach GitHub Releases right now. Check your connection."
+                    .to_string(),
+            };
+        }
+    };
+
+    if !response.status().is_success() {
+        let status_code = response.status().as_u16();
+        return AppUpdateCheckResult {
+            status: "error".to_string(),
+            current_version,
+            latest_version: None,
+            release_url: None,
+            release_notes: None,
+            assets: Vec::new(),
+            preserves_user_data: true,
+            auto_install_enabled: false,
+            message: if status_code == 404 {
+                "No published GitHub release was found yet for that repository.".to_string()
+            } else {
+                format!("GitHub Releases returned HTTP {status_code}.")
+            },
+        };
+    }
+
+    let body_text = match response.text().await {
+        Ok(t) => t,
+        Err(_) => {
+            return AppUpdateCheckResult {
+                status: "error".to_string(),
+                current_version,
+                latest_version: None,
+                release_url: None,
+                release_notes: None,
+                assets: Vec::new(),
+                preserves_user_data: true,
+                auto_install_enabled: false,
+                message: "Could not read GitHub Releases response.".to_string(),
+            };
+        }
+    };
+
+    let json: serde_json::Value = match serde_json::from_str(&body_text) {
+        Ok(v) => v,
+        Err(_) => {
+            return AppUpdateCheckResult {
+                status: "error".to_string(),
+                current_version,
+                latest_version: None,
+                release_url: None,
+                release_notes: None,
+                assets: Vec::new(),
+                preserves_user_data: true,
+                auto_install_enabled: false,
+                message: "Received an invalid response format from GitHub Releases.".to_string(),
+            };
+        }
+    };
+
+    let tag = json
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let release_url = json
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .filter(|u| is_safe_github_release_url(u))
+        .map(|s| s.to_string());
+    let release_notes = json
+        .get("body")
+        .and_then(|v| v.as_str())
+        .map(|s| s.chars().take(1200).collect::<String>());
+
+    let mut assets = Vec::new();
+    if let Some(arr) = json.get("assets").and_then(|v| v.as_array()) {
+        for item in arr {
+            let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let dl = item
+                .get("browser_download_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if name.is_empty() || !is_safe_github_release_url(dl) {
+                continue;
+            }
+            let lower = name.to_ascii_lowercase();
+            let platform = if lower.ends_with(".msi") || lower.ends_with(".exe") {
+                "windows"
+            } else if lower.ends_with(".apk") {
+                "android"
+            } else {
+                "other"
+            };
+            assets.push(ReleaseAssetInfo {
+                name: name.chars().take(120).collect(),
+                size_bytes: item.get("size").and_then(|v| v.as_u64()).unwrap_or(0),
+                download_url: dl.to_string(),
+                platform: platform.to_string(),
+            });
+        }
+    }
+
+    let update_available = match (parse_semver_tuple(&tag), parse_semver_tuple(&current_version)) {
+        (Some(latest), Some(curr)) => latest > curr,
+        _ => false,
+    };
+
+    if tag.is_empty() {
+        return AppUpdateCheckResult {
+            status: "error".to_string(),
+            current_version,
+            latest_version: None,
+            release_url,
+            release_notes,
+            assets,
+            preserves_user_data: true,
+            auto_install_enabled: false,
+            message: "Latest release tag is missing.".to_string(),
+        };
+    }
+
+    if update_available {
+        AppUpdateCheckResult {
+            status: "update-available".to_string(),
+            message: format!(
+                "Update available: {tag} (current: v{current_version}). Review and download manually — modpacks, worlds, preferences, and caches stay preserved."
+            ),
+            current_version,
+            latest_version: Some(tag),
+            release_url,
+            release_notes,
+            assets,
+            preserves_user_data: true,
+            auto_install_enabled: false,
+        }
+    } else {
+        AppUpdateCheckResult {
+            status: "up-to-date".to_string(),
+            message: format!(
+                "You are up to date (current: v{current_version}, latest release: {tag})."
+            ),
+            current_version,
+            latest_version: Some(tag),
+            release_url,
+            release_notes,
+            assets,
+            preserves_user_data: true,
+            auto_install_enabled: false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod updater_tests {
+    use super::*;
+
+    #[test]
+    fn validates_github_slug_and_release_urls() {
+        assert!(is_valid_github_repo_slug("CreativeOG123/MODX"));
+        assert!(!is_valid_github_repo_slug("bad/repo/extra"));
+        assert!(!is_valid_github_repo_slug("owner/repo."));
+        assert!(!is_valid_github_repo_slug("../evil/repo"));
+        assert!(is_safe_github_release_url(
+            "https://github.com/CreativeOG123/MODX/releases/tag/v0.1.0"
+        ));
+        assert!(!is_safe_github_release_url("http://github.com/a/b"));
+        assert!(!is_safe_github_release_url("https://evil.example/app.msi"));
+        assert_eq!(parse_semver_tuple("v0.2.1"), Some((0, 2, 1)));
+        assert_eq!(parse_semver_tuple("0.1.0-alpha.1"), Some((0, 1, 0)));
+    }
+}
+
 fn read_cli_deep_link() -> Option<ValidatedDeepLink> {
     for arg in std::env::args().skip(1) {
         if arg.starts_with("modx://") {
@@ -321,7 +619,8 @@ pub fn run() {
             cancel_install,
             run_install,
             open_launcher,
-            launch_instance
+            launch_instance,
+            check_app_updates
         ])
         .run(tauri::generate_context!())
         .expect("error while running MODX Connect");

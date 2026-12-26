@@ -28,9 +28,12 @@ import {
   ArrowLeftRight,
   FileCheck2,
   Smartphone,
+  Globe,
+  RefreshCw,
 } from 'lucide-react';
 import { ConnectMascot, type MascotMood } from './ConnectMascot';
 import type {
+  AppUpdateCheckResult,
   CacheStats,
   ConnectPreferences,
   DetectedJava,
@@ -46,7 +49,23 @@ import type {
   ValidatedManifest,
 } from './types';
 
-type NavTab = 'install' | 'library' | 'doctor' | 'launchers' | 'settings';
+type NavTab = 'install' | 'studio' | 'library' | 'doctor' | 'launchers' | 'settings';
+
+function validateStudioUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const isLocalHttp =
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    if (parsed.protocol !== 'https:' && !isLocalHttp) return null;
+    if (parsed.username || parsed.password) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -125,6 +144,30 @@ export default function App() {
   const [doctorReport, setDoctorReport] = useState<DoctorReport | null>(null);
   const [repairSummary, setRepairSummary] = useState<RepairSummary | null>(null);
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
+
+  const [studioUrlInput, setStudioUrlInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem('modx.connect.studioUrl') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [activeStudioUrl, setActiveStudioUrl] = useState<string | null>(() => {
+    try {
+      return validateStudioUrl(localStorage.getItem('modx.connect.studioUrl') ?? '');
+    } catch {
+      return null;
+    }
+  });
+  const [updateRepo, setUpdateRepo] = useState<string>(() => {
+    try {
+      return localStorage.getItem('modx.connect.updateRepo') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateResult, setUpdateResult] = useState<AppUpdateCheckResult | null>(null);
 
   const isAndroidUi = useMemo(
     () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent),
@@ -487,8 +530,44 @@ export default function App() {
     ? 'happy'
     : 'idle';
 
+  const handleOpenStudioUrl = () => {
+    setError(null);
+    const valid = validateStudioUrl(studioUrlInput);
+    if (!valid) {
+      setError('Enter a valid https:// URL or http://localhost:3000 address for your MODX web server.');
+      return;
+    }
+    setActiveStudioUrl(valid);
+    try {
+      localStorage.setItem('modx.connect.studioUrl', valid);
+    } catch {
+      // ignore storage block
+    }
+  };
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdates(true);
+    setError(null);
+    try {
+      try {
+        localStorage.setItem('modx.connect.updateRepo', updateRepo.trim());
+      } catch {
+        // ignore storage block
+      }
+      const res = await invoke<AppUpdateCheckResult>('check_app_updates', {
+        repoSlug: updateRepo.trim(),
+      });
+      setUpdateResult(res);
+    } catch (e) {
+      setError(`Update check failed: ${String(e)}`);
+    } finally {
+      setCheckingUpdates(false);
+    }
+  };
+
   const navItems: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'install', label: 'Play & Install', shortLabel: 'Install', icon: Play },
+    { id: 'studio', label: 'Full MODX Studio', shortLabel: 'Studio', icon: Globe },
     { id: 'library', label: `Installed (${library.length})`, shortLabel: 'Library', icon: Library },
     { id: 'doctor', label: 'Doctor', shortLabel: 'Doctor', icon: Stethoscope },
     { id: 'launchers', label: 'Launchers & Java', shortLabel: 'Launchers', icon: Cpu },
@@ -874,6 +953,95 @@ export default function App() {
           </div>
         )}
 
+        {/* TAB: FULL MODX STUDIO */}
+        {tab === 'studio' && (
+          <div className="space-y-4 connect-enter flex-1 flex flex-col min-h-[480px]">
+            <header className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-bold tracking-tight">Full MODX Studio</h1>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  Browse Modrinth &amp; CurseForge mods, run AI Builder, manage My Modpacks, and inspect Hosting Hub inside MODX Connect. API keys stay strictly on your server.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="url"
+                  value={studioUrlInput}
+                  onChange={(e) => setStudioUrlInput(e.target.value)}
+                  placeholder="https://your-modx-url or http://localhost:3000"
+                  className="h-8 w-64 px-2.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[11px] font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={handleOpenStudioUrl}
+                  className="h-8 px-3 rounded-md bg-[var(--accent)] text-[#09120E] text-xs font-semibold cursor-pointer"
+                >
+                  Load Studio
+                </button>
+                {activeStudioUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveStudioUrl(null);
+                    }}
+                    className="h-8 px-2.5 rounded-md border border-[var(--border)] text-[11px] cursor-pointer"
+                  >
+                    Unload
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {activeStudioUrl ? (
+              <div className="flex-1 min-h-[420px] rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] flex flex-col">
+                <div className="px-3 py-1.5 border-b border-[var(--border)] flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                  <span className="font-mono truncate">{activeStudioUrl}</span>
+                  <a
+                    href={activeStudioUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-[var(--accent)] shrink-0 ml-2"
+                  >
+                    Open in Browser <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <iframe
+                  title="Full MODX Studio"
+                  src={activeStudioUrl}
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups"
+                  className="w-full flex-1 min-h-[420px] border-0 bg-[var(--bg)]"
+                />
+              </div>
+            ) : (
+              <div className="p-8 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] text-center space-y-3">
+                <Globe className="w-7 h-7 text-[var(--accent)] mx-auto" />
+                <div className="text-sm font-semibold">Connect your MODX Web Studio URL</div>
+                <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+                  Enter your deployed <code className="font-mono">https://</code> MODX address or a local server (<code className="font-mono">http://localhost:3000</code>). This keeps CurseForge and AI keys safely on the server while giving you the full website inside this app.
+                </p>
+                <div className="flex justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const localUrl = 'http://localhost:3000';
+                      setStudioUrlInput(localUrl);
+                      setActiveStudioUrl(localUrl);
+                      try {
+                        localStorage.setItem('modx.connect.studioUrl', localUrl);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--elevated)] text-xs cursor-pointer"
+                  >
+                    Use Local (localhost:3000)
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* TAB: MY INSTALLED GAMES */}
         {tab === 'library' && (
           <div className="space-y-4 connect-enter">
@@ -1240,10 +1408,74 @@ export default function App() {
                 Re-run First-Time Setup
               </button>
             </div>
+            <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] space-y-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">Application Updates</h2>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Current version: <strong>v0.1.0</strong> · Checks official GitHub Releases only (never auto-installs unverified binaries).
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={updateRepo}
+                  onChange={(e) => setUpdateRepo(e.target.value)}
+                  placeholder="owner/repo (e.g. CreativeOG123/MODX)"
+                  className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[11px] font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={checkingUpdates}
+                  onClick={handleCheckUpdates}
+                  className="h-8 px-3 rounded-md bg-[var(--accent)] text-[#09120E] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdates ? 'animate-spin' : ''}`} />
+                  {checkingUpdates ? 'Checking…' : 'Check for Updates'}
+                </button>
+              </div>
+              {updateResult && (
+                <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] space-y-2">
+                  <div className="font-medium">{updateResult.message}</div>
+                  {updateResult.release_url && (
+                    <a
+                      href={updateResult.release_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+                    >
+                      Open Release Page on GitHub <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {updateResult.assets.length > 0 && (
+                    <div className="space-y-1 pt-1 border-t border-[var(--border)]">
+                      {updateResult.assets.map((asset) => (
+                        <div key={asset.download_url} className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-mono truncate">{asset.name}</span>
+                          <a
+                            href={asset.download_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[var(--accent)] hover:underline shrink-0"
+                          >
+                            Download ({formatBytes(asset.size_bytes)})
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    Your modpacks, worlds, launcher preferences, and download cache stay preserved when you update.
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs space-y-1">
               <div className="font-semibold">Unsigned Experimental Build Notice</div>
               <p className="text-[var(--text-muted)]">
-                Windows NSIS/MSI and Android APK artifacts built via GitHub Actions are unsigned. Always verify release sources. Physical Windows & Android device checks are still required before marking full automation verified.
+                Windows NSIS/MSI and Android debug-signed APK artifacts built via GitHub Actions are community builds. Always verify release sources. Physical Windows &amp; Android device checks are still required before marking full automation verified.
               </p>
             </div>
           </div>
@@ -1256,7 +1488,7 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] bg-[var(--sidebar)]/95 backdrop-blur-sm grid grid-cols-5 px-1 py-1.5">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] bg-[var(--sidebar)]/95 backdrop-blur-sm grid grid-cols-6 px-1 py-1.5">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;

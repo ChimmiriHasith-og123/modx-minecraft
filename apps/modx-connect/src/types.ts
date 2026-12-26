@@ -141,3 +141,22 @@ export interface CacheStats {
   total_bytes: number;
   cache_dir: string;
 }
+
+export interface ReleaseAssetInfo {
+  name: string;
+  size_bytes: number;
+  download_url: string;
+  platform: 'windows' | 'android' | 'other' | string;
+}
+
+export interface AppUpdateCheckResult {
+  status: 'up-to-date' | 'update-available' | 'not-configured' | 'error' | string;
+  current_version: string;
+  latest_version: string | null;
+  release_url: string | null;
+  release_notes: string | null;
+  assets: ReleaseAssetInfo[];
+  preserves_user_data: boolean;
+  auto_install_enabled: boolean;
+  message: string;
+}
